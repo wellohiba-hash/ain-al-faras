@@ -318,7 +318,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261114.2018';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261114.2046';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={pending:'قيد الانتظار',out:'في الطريق',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر'};
 var RK={pending:0,failed:1,atoffice:2,out:3,delivered:4,returned:5};
@@ -460,9 +460,9 @@ function fill(u,p){document.getElementById('lu').value=u;document.getElementById
 function togglePw(){var i=document.getElementById('lp'),b=document.getElementById('eyeb'),show=i.type=='password';i.type=show?'text':'password';b.innerHTML=ic(show?'eyeoff':'eye',20);b.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور')}
 function login(){var u=document.getElementById('lu').value.trim(),p=document.getElementById('lp').value,le=document.getElementById('le');
   if(CLOUD){u=u.toLowerCase();LERR='';if(!/^[a-z0-9_-]{1,30}$/.test(u)||!p){le.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';return}
-    if(BUSY)return;BUSY=1;le.textContent='';var bt=document.querySelector('.lform button[type=submit]');if(bt){bt.disabled=true;bt.textContent='جارٍ الدخول…'}
+    if(BUSY)return;BUSY=1;TRY=1;le.textContent='';var bt=document.querySelector('.lform button[type=submit]');if(bt){bt.disabled=true;bt.textContent='جارٍ الدخول…'}
     DB.doc('logins/'+u).get().then(function(d){if(!d.exists)throw{code:'auth/invalid-credential'};return FA.signInWithEmailAndPassword(mail(u,d.data().v),p)})
-    .then(function(){BUSY=0;DERR=''},function(e){BUSY=0;dbg(e);var x=document.getElementById('le'),b2=document.querySelector('.lform button[type=submit]');if(x)x.textContent=fbErr(e);if(b2){b2.disabled=false;b2.textContent='دخول'}});return}
+    .then(function(){BUSY=0;DERR=''},function(e){BUSY=0;TRY=0;dbg(e);var x=document.getElementById('le'),b2=document.querySelector('.lform button[type=submit]');if(x)x.textContent=fbErr(e);if(b2){b2.disabled=false;b2.textContent='دخول'}});return}
   var x=S.users.filter(function(a){return a.u.toLowerCase()==u.toLowerCase()&&a.p==p})[0];
   if(!x){le.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';return}
   U=x;autoClose();try{localStorage.setItem('af_u',x.u)}catch(e){}
@@ -785,7 +785,7 @@ document.getElementById('app').addEventListener('click',function(e){
   if(!c||e.target.closest('select,button,a,input,textarea,label'))return;
   showOrder(c.dataset.oid)});
 /* ---- cloud mode: Firebase Auth + Firestore. CFG is injected by the standalone build; without it the page is a local demo ---- */
-var FA=null,DB=null,UN=[],RD={},PEND=[],SHD={o:{},cfg:'',ok:0,ar:{},st:{}},STALE=0,HOLD=0,BUSY=0,AUX=0,VF=0,DERR='',BOOT=CLOUD?'boot':'',LERR='',LIVE={orders:1,fin:1,arch:1,mine:1,tasks:1};
+var FA=null,DB=null,UN=[],RD={},PEND=[],SHD={o:{},cfg:'',ok:0,ar:{},st:{}},STALE=0,HOLD=0,BUSY=0,AUX=0,VF=0,TRY=0,RESTORED=0,DERR='',BOOT=CLOUD?'boot':'',LERR='',LIVE={orders:1,fin:1,arch:1,mine:1,tasks:1};
 function blank(){return{users:[],zones:[],orders:[],archive:[],setl:[],next:1001,period:ym(new Date()),closedFor:''}}
 function mail(u,v){return u+'.'+v+'@'+CFG.authDomain}
 function dbg(e){DERR=e?String(e.code||'')+' | '+String(e.message||e).slice(0,220):''}
@@ -811,7 +811,8 @@ function leave(){detach();closeSheet();U=null;S=blank();BUSY=0;var known=0;try{k
   if(known){BOOT='';render();return}
   DB.doc('logins/admin').get().then(function(d){if(d.exists){try{localStorage.setItem('af_live','1')}catch(e){}BOOT=''}else BOOT='setup';render()},
     function(e){var c=e&&e.code;dbg(e);if(c=='permission-denied')BOOT='rules';else if(c=='not-found'){BOOT='rules';LERR='قاعدة بيانات Firestore لم تُنشأ بعد في مشروع Firebase.'}else BOOT='';render()})}
-function enter(fu){BOOT='load';render();var name=String(fu.email||'').split('@')[0].split('.')[0];
+/* RESTORED: this sign-in was remembered from an earlier visit, not typed just now. If the server refuses it, that is an expired session, not a blocked account. */
+function enter(fu){RESTORED=TRY?0:1;TRY=0;BOOT='load';render();var name=String(fu.email||'').split('@')[0].split('.')[0];
   var pr=DB.doc('users/'+name),hit=function(d){var x=d&&d.exists?d.data():null;return x&&x.uid==fu.uid?x:null};
   /* The local copy only speeds up start and keeps the app usable offline. After a password reset it still holds the old sign-in,
      so a copy that does not match must never lock the user out: the server settles it. */
@@ -828,7 +829,7 @@ function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collectio
   var on=function(k,ref,fn){UN.push(ref.onSnapshot(function(sn){if(!U)return;fn(sn);if(!RD[k]){RD[k]=1;ready()}else sync()},function(e){if(!U)return;if(!RD[k]){RD[k]=1;ready()}if(e&&e.code=='permission-denied')verify();else toast(fbErr(e))}))};
   on('u',C('users'),function(sn){var rk={admin:0,store:1,driver:2},l=sn.docs.map(function(d){var x=d.data();return{u:d.id,name:x.name,role:x.role,uid:x.uid}});
     l.sort(function(a,b){return rk[a.role]-rk[b.role]||String(a.name).localeCompare(String(b.name),'ar')});
-    S.users=l;var m=usr(U.u),fu=FA.currentUser;if(!m||!fu||m.uid!=fu.uid){kick();return}U=m});
+    S.users=l;var m=usr(U.u),fu=FA.currentUser;if(!m||!fu||m.uid!=fu.uid){kick();return}U=m;if(!(sn.metadata&&sn.metadata.fromCache))RESTORED=0});
   on('c',DB.doc('meta/config'),function(sn){if(!sn.exists)return;var d=sn.data();S.zones=d.zones||[];S.period=d.period||ym(new Date());S.closedFor=d.closedFor||'';S.bk=d.bk||0;S.live=d.live||0;SHD.cfg=JSON.stringify(cfgData());SHD.ok=1});
   on('n',DB.doc('meta/counter'),function(sn){if(sn.exists)S.next=sn.data().next});
   on('o',q,function(sn){var docs=sn.docs.map(function(d){return d.data()});docs.sort(function(a,b){return (b.ts||0)-(a.ts||0)});
@@ -841,7 +842,8 @@ function ready(){if(BOOT!='load'||!U)return;var need=['u','c','n','o','s'].conca
 function calm(){var ae=document.activeElement;if(SH||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))return false;if(LIVE[T])return true;
   var f=document.querySelectorAll('main input,main textarea');for(var i=0;i<f.length;i++)if(f[i].type!='file'&&f[i].value!==f[i].defaultValue)return false;return true}
 function sync(){if(!U||BOOT)return;if(!calm()){STALE=1;return}STALE=0;render()}
-function kick(){LERR='هذا الحساب موقوف، راجع الإدارة';FA.signOut()}
+function kick(){var fu=FA.currentUser;LERR=RESTORED?'انتهت جلستك السابقة على هذا الجهاز. سجّل الدخول من جديد.':'هذا الحساب موقوف، راجع الإدارة';
+  if(fu)DERR=(DERR?DERR+'  ·  ':'')+String(fu.email||'').split('@')[0]+'  ·  '+fu.uid+(RESTORED?'  ·  restored':'  ·  login');RESTORED=0;FA.signOut()}
 function verify(){if(!U||VF)return;VF=1;var fu=FA.currentUser;
   DB.doc('users/'+U.u).get().then(function(d){VF=0;if(!d.exists||!fu||d.data().uid!=fu.uid)kick();else toast('تعذّر تحميل بعض البيانات، لا تملك صلاحيتها')},function(e){VF=0;if(e&&e.code=='permission-denied')kick();else toast(fbErr(e))})}
 function cloudSave(){if(!U||!DB)return;var w=PEND,FV=firebase.firestore.FieldValue;PEND=[];
