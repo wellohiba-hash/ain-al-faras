@@ -318,7 +318,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261114.1422';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261114.1855';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={pending:'قيد الانتظار',out:'في الطريق',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر'};
 var RK={pending:0,failed:1,atoffice:2,out:3,delivered:4,returned:5};
@@ -725,7 +725,8 @@ function vAdmin(){
     '<div class="f"><label for="uu">اسم المستخدم</label><input id="uu" dir="ltr" autocomplete="off" autocapitalize="none"></div><div class="f"><label for="up">كلمة المرور</label><input id="up" dir="ltr" autocomplete="off"></div></div>'+
     '<button type="button" class="btn pri block" style="margin-top:14px" onclick="addUser()">'+ic('plus',18)+'إضافة</button></section>'+
     sec('النسخ الاحتياطي','<p class="mu" style="margin-bottom:12px">'+(CLOUD?'البيانات محفوظة في قاعدة البيانات السحابية وتتزامن بين كل الأجهزة. يمكنك تنزيل نسخة للاحتفاظ بها عندك.':'البيانات محفوظة في هذا الجهاز فقط. نزّل نسخة احتياطية بانتظام واحفظها في مكان آمن.')+' آخر نسخة: '+(S.bk?fmtT(S.bk):'لم تُؤخذ بعد')+'.</p><div class="row"><button type="button" class="btn" onclick="backup()">'+ic('archive',18)+'تنزيل نسخة</button>'+(CLOUD?'':'<button type="button" class="btn" onclick="document.getElementById(\'bf\').click()">استرجاع نسخة</button><input id="bf" type="file" accept="application/json,.json" hidden onchange="restore(this)">')+'</div>')+
-    (isDemo()?sec('التجهيز للإطلاق','<p class="mu" style="margin-bottom:12px">التطبيق الآن في وضع التجربة بحسابات تجريبية كلمات مرورها معروفة. عند بدء التشغيل الفعلي تُحذف الطلبات والحسابات التجريبية وتختار كلمة مرور جديدة للمدير.</p><div class="row"><button type="button" class="btn pri" onclick="goLive()">بدء التشغيل الفعلي</button><button type="button" class="btn bad" onclick="resetAll()">إعادة ضبط التجربة</button></div>'):'')}
+    (isDemo()?sec('التجهيز للإطلاق','<p class="mu" style="margin-bottom:12px">التطبيق الآن في وضع التجربة بحسابات تجريبية كلمات مرورها معروفة. عند بدء التشغيل الفعلي تُحذف الطلبات والحسابات التجريبية وتختار كلمة مرور جديدة للمدير.</p><div class="row"><button type="button" class="btn pri" onclick="goLive()">بدء التشغيل الفعلي</button><button type="button" class="btn bad" onclick="resetAll()">إعادة ضبط التجربة</button></div>'):'')+
+    (CLOUD&&!S.live?sec('بدء التشغيل الفعلي','<p class="mu" style="margin-bottom:12px">قبل أول يوم عمل امسح بيانات التجربة: تُحذف كل الطلبات والتسويات وتقارير الأرشيف، ويرجع ترقيم الطلبات إلى AF-1001. الحسابات والأسعار تبقى كما هي. هذا الخيار يظهر مرة واحدة فقط.</p><div class="row"><button type="button" class="btn pri" onclick="freshSheet()">مسح بيانات التجربة والبدء</button><button type="button" class="btn" onclick="keepData()">بياناتي حقيقية، أبقِها</button></div>'):'')}
   if(T=='zones'){
     return pg('الأسعار','وسط البلاد وضواحي طرابلس ثابتتان. الباقي تحدده أنت')+
     '<div class="zg">'+S.zones.map(function(z){
@@ -798,7 +799,7 @@ function fbErr(e){var c=String((e&&e.code)||'');
   if(/operation-not-allowed|configuration-not-found/.test(c))return 'الدخول بكلمة المرور غير مفعّل في Firebase Authentication';
   return 'حدث خطأ غير متوقع'+(c?' ('+c+')':'')}
 function cfgData(){var fees={};S.zones.forEach(function(z){fees[z.id]=z.fee});
-  return{zones:S.zones,fees:fees,period:S.period,closedFor:S.closedFor||'',bk:S.bk||0}}
+  return{zones:S.zones,fees:fees,period:S.period,closedFor:S.closedFor||'',bk:S.bk||0,live:S.live||0}}
 function mergeList(cur,docs,key){var by={};cur.forEach(function(o){by[o[key]]=o});
   return docs.map(function(d){var o=by[d[key]];if(!o)return d;Object.keys(o).forEach(function(k){if(!(k in d))delete o[k]});Object.keys(d).forEach(function(k){o[k]=d[k]});return o})}
 function cloudInit(){
@@ -825,7 +826,7 @@ function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collectio
   on('u',C('users'),function(sn){var rk={admin:0,store:1,driver:2},l=sn.docs.map(function(d){var x=d.data();return{u:d.id,name:x.name,role:x.role,uid:x.uid}});
     l.sort(function(a,b){return rk[a.role]-rk[b.role]||String(a.name).localeCompare(String(b.name),'ar')});
     S.users=l;var m=usr(U.u),fu=FA.currentUser;if(!m||!fu||m.uid!=fu.uid){kick();return}U=m});
-  on('c',DB.doc('meta/config'),function(sn){if(!sn.exists)return;var d=sn.data();S.zones=d.zones||[];S.period=d.period||ym(new Date());S.closedFor=d.closedFor||'';S.bk=d.bk||0;SHD.cfg=JSON.stringify(cfgData());SHD.ok=1});
+  on('c',DB.doc('meta/config'),function(sn){if(!sn.exists)return;var d=sn.data();S.zones=d.zones||[];S.period=d.period||ym(new Date());S.closedFor=d.closedFor||'';S.bk=d.bk||0;S.live=d.live||0;SHD.cfg=JSON.stringify(cfgData());SHD.ok=1});
   on('n',DB.doc('meta/counter'),function(sn){if(sn.exists)S.next=sn.data().next});
   on('o',q,function(sn){var docs=sn.docs.map(function(d){return d.data()});docs.sort(function(a,b){return (b.ts||0)-(a.ts||0)});
     S.orders=mergeList(S.orders,docs,'id');SHD.o={};S.orders.forEach(function(o){SHD.o[o.id]=JSON.stringify(o)})});
@@ -876,6 +877,22 @@ function doSetup(){var a=document.getElementById('sp1').value,b=document.getElem
   .then(function(){HOLD=0;DERR='';enter(FA.currentUser)},function(e){HOLD=0;dbg(e);var c=String((e&&e.code)||'');
     LERR=/email-already-in-use|wrong-password|invalid-credential|invalid-login/.test(c)?'حساب المدير أُنشئ من قبل. استخدم نفس كلمة المرور التي اخترتها أول مرة':fbErr(e);
     BOOT=c=='permission-denied'?'rules':'setup';render();FA.signOut()})}
+/* end of the trial: the admin wipes test orders, settlements and reports once, then the option disappears for good (meta/config.live) */
+function freshSheet(){openSheet(shHead('بدء التشغيل الفعلي')+'<p class="mu">تُحذف نهائياً كل الطلبات المفتوحة والمؤرشفة، والتسويات، وتقارير الأرشيف، ويبدأ ترقيم الطلبات من AF-1001. الحسابات والأسعار لا تتغير. لا يمكن التراجع.</p><div class="f"><label for="fpw">للتأكيد اكتب كلمة مرور المدير</label><input id="fpw" type="password" dir="ltr" autocomplete="current-password" data-focus></div><button type="button" id="fgo" class="btn bad big block" onclick="doFresh()">مسح بيانات التجربة والبدء</button>')}
+function doFresh(){var pw=document.getElementById('fpw').value,fu=FA.currentUser,bt=document.getElementById('fgo');if(!pw){toast('اكتب كلمة مرور المدير');return}if(BUSY||!fu)return;
+  BUSY=1;bt.disabled=true;bt.textContent='جارٍ المسح…';
+  fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fu.email,pw))
+  .then(function(){return Promise.all(['orders','setl','archive'].map(function(n){return DB.collection(n).get().then(function(sn){return sn.docs.map(function(d){return n+'/'+d.id})})}))})
+  .then(function(r){var ps=[].concat.apply([],r),jobs=[];
+    for(var i=0;i<ps.length;i+=400)(function(part){var b=DB.batch();part.forEach(function(p){b.delete(DB.doc(p))});jobs.push(b.commit())})(ps.slice(i,i+400));
+    return Promise.all(jobs).then(function(){return ps.length})})
+  .then(function(n){PEND=[];S.orders=[];S.setl=[];S.archive=[];SHD.o={};SHD.st={};SHD.ar={};S.next=1001;S.period=ym(new Date());S.closedFor='';S.live=1;
+    var c=JSON.parse(JSON.stringify(cfgData())),b=DB.batch();SHD.cfg=JSON.stringify(c);b.set(DB.doc('meta/counter'),{next:1001});b.set(DB.doc('meta/config'),c);
+    return b.commit().then(function(){return n})})
+  .then(function(n){BUSY=0;closeSheet();render();toast('بدأ التشغيل الفعلي. مُسح '+n+' سجل تجريبي')},
+    function(e){BUSY=0;var b2=document.getElementById('fgo');if(b2){b2.disabled=false;b2.textContent='مسح بيانات التجربة والبدء'}
+      toast(/wrong-password|invalid-credential|invalid-login/.test(String(e&&e.code))?'كلمة المرور غير صحيحة':'تعذّر المسح: '+fbErr(e))})}
+function keepData(){ask('تأكيد أن البيانات الحالية حقيقية؟ يختفي خيار مسح بيانات التجربة نهائياً.',function(){S.live=1;save();closeSheet();render();toast('تم. خيار المسح لن يظهر مجدداً')},'pri','نعم، أبقِ البيانات')}
 function vBoot(){var top='<div class="lhero"><div class="in lh">'+logo(236)+'<h1>شركة عين الفرس</h1></div></div><div class="in lbody">';
   if(BOOT=='setup')return top+'<form class="card lform" onsubmit="event.preventDefault();doSetup()"><h2 class="ct">إعداد أول مرة</h2><p class="mu">اختر كلمة مرور لحساب المدير. اسم المستخدم للمدير هو admin.</p>'+
     '<div class="f"><label for="sp1">كلمة مرور المدير</label><input id="sp1" type="password" dir="ltr" autocomplete="new-password"></div><div class="f"><label for="sp2">تأكيد كلمة المرور</label><input id="sp2" type="password" dir="ltr" autocomplete="new-password"></div>'+
