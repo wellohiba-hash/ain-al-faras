@@ -1,0 +1,167 @@
+/* In-memory stand-in for the Firebase compat SDK (auth + firestore), with a small mirror of firestore.rules.
+   It exists to exercise the app's cloud code paths offline. Rules here are an approximation for the users profile. */
+(function () {
+  var SEED = window.__SEED || {};
+  var DBS = {}, CACHE = {}, ACC = {}, LISTEN = [], uidN = 0, DEF_AUTH = null, DEF_DB = null;
+  var SENT = { __del: true };
+  var opts = { oldRules: false };
+  window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [] };
+  function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+  Object.keys(SEED.docs || {}).forEach(function (p) { DBS[p] = clone(SEED.docs[p]); });
+  Object.keys(SEED.cache || {}).forEach(function (p) { CACHE[p] = clone(SEED.cache[p]); });
+  (SEED.accounts || []).forEach(function (a) { ACC[a.email] = { uid: a.uid, pw: a.pw }; });
+  function prefix(email) { return String(email).split('@')[0]; }
+  function me(email) { return prefix(email).split('.')[0]; }
+  function notifyAll() { LISTEN.forEach(function (l) { setTimeout(l.run, 0); }); }
+
+  /* ---- rules mirror ---- */
+  function cur() { return DEF_AUTH && DEF_AUTH.currentUser; }
+  function profile(u) { return DBS['users/' + me(u.email)]; }
+  function ok() { var u = cur(); if (!u) return false; var p = profile(u); return !!p && p.uid === u.uid; }
+  function isAdmin() { return ok() && profile(cur()).role === 'admin'; }
+  function firstAdmin(path, data) {
+    var u = cur(); if (!u || prefix(u.email) !== 'admin.1') return false;
+    return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
+  }
+  function canRead() { return ok(); }
+  function canWrite(path, data) {
+    if (opts.oldRules) return isAdmin();
+    if (path === 'logins/admin' && cur() && prefix(cur().email) === 'admin.1') return true;
+    if (firstAdmin(path, data)) return true;
+    return isAdmin();
+  }
+  function denied() { return { code: 'permission-denied', message: 'Missing or insufficient permissions.' }; }
+
+  /* ---- auth ---- */
+  function AuthInst() { this.currentUser = null; this.cbs = []; }
+  AuthInst.prototype._set = function (u) { this.currentUser = u; var self = this; this.cbs.forEach(function (cb) { setTimeout(function () { cb(self.currentUser); }, 0); }); };
+  AuthInst.prototype.onAuthStateChanged = function (cb) { this.cbs.push(cb); var self = this; setTimeout(function () { cb(self.currentUser); }, 0); return function () {}; };
+  AuthInst.prototype.signInWithEmailAndPassword = function (email, pw) {
+    var a = ACC[email]; if (!a || a.pw !== pw) return Promise.reject({ code: 'auth/invalid-credential', message: 'invalid' });
+    var u = userObj(email, a.uid); this._set(u); return Promise.resolve({ user: u });
+  };
+  AuthInst.prototype.createUserWithEmailAndPassword = function (email, pw) {
+    if (ACC[email]) return Promise.reject({ code: 'auth/email-already-in-use', message: 'exists' });
+    var uid = 'u' + (++uidN) + 'x' + Math.random().toString(36).slice(2, 6);
+    ACC[email] = { uid: uid, pw: pw }; var u = userObj(email, uid); this._set(u); return Promise.resolve({ user: u });
+  };
+  AuthInst.prototype.signOut = function () { this._set(null); return Promise.resolve(); };
+  function userObj(email, uid) {
+    return {
+      uid: uid, email: email,
+      reauthenticateWithCredential: function (c) { var a = ACC[email]; if (!a || a.pw !== c.password) return Promise.reject({ code: 'auth/wrong-password' }); return Promise.resolve(); },
+      updatePassword: function (pw) { ACC[email].pw = pw; return Promise.resolve(); }
+    };
+  }
+
+  /* ---- firestore ---- */
+  function snap(path, d) {
+    return { exists: d !== undefined, id: path.split('/').pop(), data: function () { return clone(d); }, metadata: { fromCache: false } };
+  }
+  function getDoc(path, source) {
+    if (source === 'cache') {
+      if (path in CACHE) return Promise.resolve(snap(path, CACHE[path]));
+      return Promise.reject({ code: 'unavailable', message: 'Failed to get document from cache.' });
+    }
+    if (path.indexOf('logins/') !== 0 && !canRead(path)) return Promise.reject(denied());
+    if (path.indexOf('logins/') === 0 && !(path in DBS)) return Promise.resolve(snap(path, undefined));
+    var d = DBS[path];
+    if (d !== undefined) CACHE[path] = clone(d); else delete CACHE[path];
+    return Promise.resolve(snap(path, d));
+  }
+  function commit(ops) {
+    for (var i = 0; i < ops.length; i++) {
+      var o = ops[i];
+      if (!canWrite(o.path, o.data)) return Promise.reject(denied());
+      if (o.kind === 'update' && DBS[o.path] === undefined) return Promise.reject({ code: 'not-found', message: 'No document to update' });
+    }
+    ops.forEach(function (o) {
+      window.__fake.writes.push(o.kind + ' ' + o.path);
+      if (o.kind === 'delete') { delete DBS[o.path]; delete CACHE[o.path]; return; }
+      var base = o.kind === 'update' ? (DBS[o.path] || {}) : {};
+      var next = o.kind === 'update' ? clone(base) : {};
+      Object.keys(o.data).forEach(function (k) {
+        var v = o.data[k];
+        if (v === SENT) delete next[k]; else next[k] = clone(v);
+      });
+      DBS[o.path] = next; CACHE[o.path] = clone(next);
+    });
+    notifyAll();
+    return Promise.resolve();
+  }
+  function DocRef(path) { this.path = path; this.id = path.split('/').pop(); }
+  DocRef.prototype.get = function (o) { return getDoc(this.path, o && o.source); };
+  DocRef.prototype.set = function (d) { return commit([{ kind: 'set', path: this.path, data: d }]); };
+  DocRef.prototype.update = function (d) { return commit([{ kind: 'update', path: this.path, data: d }]); };
+  DocRef.prototype.delete = function () { return commit([{ kind: 'delete', path: this.path, data: {} }]); };
+  DocRef.prototype.onSnapshot = function (next, err) {
+    var path = this.path, l = { run: function () {
+      if (!canRead(path) && path.indexOf('logins/') !== 0) { if (err) err(denied()); return; }
+      next(snap(path, DBS[path]));
+    } };
+    LISTEN.push(l); setTimeout(l.run, 0);
+    return function () { LISTEN.splice(LISTEN.indexOf(l), 1); };
+  };
+  function Query(name, cons, ord, lim) { this.name = name; this.cons = cons || []; this.ord = ord; this.lim = lim; }
+  Query.prototype.where = function (f, op, v) { return new Query(this.name, this.cons.concat([[f, op, v]]), this.ord, this.lim); };
+  Query.prototype.orderBy = function (f, dir) { return new Query(this.name, this.cons, [f, dir || 'asc'], this.lim); };
+  Query.prototype.limit = function (n) { return new Query(this.name, this.cons, this.ord, n); };
+  Query.prototype._rows = function () {
+    var name = this.name, rows = Object.keys(DBS).filter(function (p) { return p.indexOf(name + '/') === 0 && p.split('/').length === 2; })
+      .map(function (p) { return { id: p.split('/')[1], data: DBS[p] }; });
+    this.cons.forEach(function (c) { rows = rows.filter(function (r) { return r.data[c[0]] === c[2]; }); });
+    if (this.ord) { var f = this.ord[0], s = this.ord[1] === 'desc' ? -1 : 1;
+      rows.sort(function (a, b) { var x = a.data[f], y = b.data[f]; return (x > y ? 1 : x < y ? -1 : 0) * s; }); }
+    if (this.lim) rows = rows.slice(0, this.lim);
+    return rows;
+  };
+  Query.prototype._snap = function () {
+    return { docs: this._rows().map(function (r) { return { id: r.id, data: function () { return clone(r.data); } }; }), metadata: { fromCache: false } };
+  };
+  Query.prototype.get = function () { if (!canRead(this.name)) return Promise.reject(denied()); return Promise.resolve(this._snap()); };
+  Query.prototype.onSnapshot = function (next, err) {
+    var self = this, l = { run: function () { if (!canRead(self.name)) { if (err) err(denied()); return; } next(self._snap()); } };
+    LISTEN.push(l); setTimeout(l.run, 0);
+    return function () { LISTEN.splice(LISTEN.indexOf(l), 1); };
+  };
+  function Batch() { this.ops = []; }
+  Batch.prototype.set = function (r, d) { this.ops.push({ kind: 'set', path: r.path, data: d }); return this; };
+  Batch.prototype.update = function (r, d) { this.ops.push({ kind: 'update', path: r.path, data: d }); return this; };
+  Batch.prototype.delete = function (r) { this.ops.push({ kind: 'delete', path: r.path, data: {} }); return this; };
+  Batch.prototype.commit = function () { return commit(this.ops); };
+  function Firestore() {}
+  Firestore.prototype.enablePersistence = function () { return Promise.resolve(); };
+  Firestore.prototype.doc = function (p) { return new DocRef(p); };
+  Firestore.prototype.collection = function (n) { return new Query(n); };
+  Firestore.prototype.batch = function () { return new Batch(); };
+  Firestore.prototype.runTransaction = function (fn) {
+    var ops = [];
+    var tx = {
+      get: function (r) { return r.get(); },
+      set: function (r, d) { ops.push({ kind: 'set', path: r.path, data: d }); },
+      update: function (r, d) { ops.push({ kind: 'update', path: r.path, data: d }); }
+    };
+    return Promise.resolve().then(function () { return fn(tx); }).then(function (v) { return commit(ops).then(function () { return v; }); });
+  };
+
+  /* ---- app registry ---- */
+  var apps = {};
+  function App(name, cfg) { this.name = name; this._auth = new AuthInst(); }
+  App.prototype.auth = function () { return this._auth; };
+  App.prototype.firestore = function () { return DEF_DB; };
+  App.prototype.delete = function () { return Promise.resolve(); };
+  var firebase = {
+    initializeApp: function (cfg, name) {
+      var n = name || '[DEFAULT]';
+      if (apps[n] && !name) throw { code: 'app/duplicate' };
+      var app = new App(n, cfg); apps[n] = app;
+      if (!name) { DEF_AUTH = app._auth; DEF_DB = new Firestore(); }
+      return app;
+    },
+    auth: function () { return DEF_AUTH; },
+    firestore: function () { return DEF_DB; }
+  };
+  firebase.auth.EmailAuthProvider = { credential: function (email, pw) { return { email: email, password: pw }; } };
+  firebase.firestore.FieldValue = { delete: function () { return SENT; } };
+  window.firebase = firebase;
+})();

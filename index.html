@@ -136,6 +136,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 .badge.failed{background:var(--bad-bg);color:var(--bad-fg)}
 .badge.atoffice{background:var(--warn-bg);color:var(--warn-fg)}
 .badge.returned{background:var(--surface-2);color:var(--ink-2)}
+.badge.cancelled{background:transparent;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
 .note{font-size:13.5px;background:var(--surface-2);border-radius:10px;padding:8px 10px}
 .urow .amt{font-variant-numeric:tabular-nums;white-space:nowrap}
 .why{font-size:13px;font-weight:600;color:var(--warn-fg);background:var(--warn-bg);border-radius:10px;padding:6px 10px}
@@ -318,11 +319,13 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261114.2046';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261130.1815';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
-var ST={pending:'قيد الانتظار',out:'في الطريق',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر'};
-var RK={pending:0,failed:1,atoffice:2,out:3,delivered:4,returned:5};
+var ST={pending:'قيد الانتظار',out:'في الطريق',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
+var RK={pending:0,failed:1,atoffice:2,out:3,delivered:4,returned:5,cancelled:6};
 var REASONS=['الزبون لا يرد','رفض الاستلام','العنوان غير صحيح','طلب التأجيل','سبب آخر'],FR='';
+var CANCEL_REASONS=['طلب مكرر','خطأ في الإدخال','ألغاه الزبون','الزبون غير متوفر نهائياً','سبب آخر'],CR='';
+var STATUSES=['pending','out','delivered','failed','atoffice','returned'];
 var RL={admin:'الإدارة',store:'متجر',driver:'مندوب'};
 var MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var TABS={
@@ -350,6 +353,7 @@ var IC={
   eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   eyeoff:'<path d="M3 3l18 18M10.6 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.8M6.5 7.2A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5c1.5 0 2.8-.4 4-1M9.9 9.9a2.8 2.8 0 0 0 4.2 3.7"/>',
   key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
   chev:'<path d="m15 6-6 6 6 6"/>',
   down:'<path d="m6 9 6 6 6-6"/>'
 };
@@ -360,6 +364,13 @@ function logo(w){return '<svg class="logo" width="'+w+'" height="'+Math.round(w*
 
 function isRet(o){return o.status=='failed'||o.status=='atoffice'||o.status=='returned'}
 function isOpenRet(o){return o.status=='failed'||o.status=='atoffice'}
+function isCancel(o){return o.status=='cancelled'}
+/* a settled order (cash paid to the driver or to the store) is frozen: no status change, cancel or delete until the settlement is undone */
+function settled(o){return !!(o.dp||o.sp)}
+function pkey(p){return String(p).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'')}
+function canCancel(o){return ['pending','out','failed','atoffice','delivered'].indexOf(o.status)>=0&&!settled(o)}
+function canEdit(o){if(!U||!o)return false;if(U.role=='admin')return ['pending','out','failed','atoffice'].indexOf(o.status)>=0&&!settled(o);return U.role=='store'&&o.store==U.u&&o.status=='pending'}
+function canDelete(o){if(!U||!o||settled(o))return false;return U.role=='admin'||(U.role=='store'&&o.store==U.u&&o.status=='pending')}
 function ym(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function pl(p){var a=String(p).split('-');return (MN[+a[1]-1]||p)+' '+a[0]}
 function fmtT(t){if(!t)return '';var d=new Date(t),n=new Date(),p=function(x){return String(x).padStart(2,'0')},hm=p(d.getHours())+':'+p(d.getMinutes());
@@ -407,6 +418,7 @@ function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:''}
 function mapUrl(o){return safeUrl(o.map)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.addr+' '+znm(o))}
 function wa(o){var n=String(o.phone).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'');return 'https://wa.me/218'+n+'?text='+encodeURIComponent(msgFor(o))}
 function msgFor(o){var s=o.status,b='مرحباً '+o.cust+'، ';
+  if(s=='cancelled')return b+'تم إلغاء طلبك رقم '+o.id+'. للاستفسار يرجى التواصل مع '+un(o.store)+'.';
   if(s=='out')return b+'طلبك رقم '+o.id+' من '+un(o.store)+' في الطريق إليك مع المندوب '+un(o.driver)+'.';
   if(s=='delivered')return b+'تم تسليم طلبك رقم '+o.id+'. شكراً لتعاملك معنا.';
   if(s=='failed'||s=='atoffice'||s=='returned')return b+'تعذّر تسليم طلبك رقم '+o.id+'، سنتواصل معك لإعادة المحاولة.';
@@ -414,12 +426,12 @@ function msgFor(o){var s=o.status,b='مرحباً '+o.cust+'، ';
 
 /* ---- monthly closing ---- */
 function closeMonth(label){
-  var fin=S.orders.filter(function(o){return o.status=='returned'||(o.status=='delivered'&&hasC(o)&&!dDue(o)&&!sDue(o))});
+  var fin=S.orders.filter(function(o){return o.status=='returned'||o.status=='cancelled'||(o.status=='delivered'&&hasC(o)&&!dDue(o)&&!sDue(o))});
   if(!fin.length)return false;
-  var dl=fin.filter(function(o){return o.status=='delivered'}),rt=fin.filter(function(o){return o.status=='returned'}),bz={};
+  var dl=fin.filter(function(o){return o.status=='delivered'}),rt=fin.filter(function(o){return o.status=='returned'}),cn=fin.filter(isCancel),bz={};
   dl.forEach(function(o){var z=znm(o);bz[z]=(bz[z]||0)+1});
   if(CLOUD)fin.forEach(function(o){PEND.push({t:'upd',p:'orders/'+o.id,d:{ar:label}})});
-  S.archive.unshift({k:label+'-'+Date.now(),t:Date.now(),label:label,date:dstr(Date.now()),total:fin.length,delivered:dl.length,returned:rt.length,cod:sum(dl,'cod'),
+  S.archive.unshift({k:label+'-'+Date.now(),t:Date.now(),label:label,date:dstr(Date.now()),total:fin.length,delivered:dl.length,returned:rt.length,cancelled:cn.length,cod:sum(dl,'cod'),
     fees:sum(dl,'fee'),comm:sum(dl,'comm'),drv:sum(dl,'drv'),bz:bz});
   S.orders=S.orders.filter(function(o){return fin.indexOf(o)<0});
   return true;
@@ -471,43 +483,94 @@ function out(){closeSheet();if(CLOUD){try{localStorage.removeItem('af_t')}catch(
 function tab(t){T=t;Q='';F='';ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
 function setF(k){F=k;render()}
 function addOrder(){var f=function(i){return document.getElementById(i).value.trim()};
-  if(!f('cn')||!f('cp')||!f('ca')){toast('يرجى تعبئة اسم الزبون والهاتف والعنوان');return}
-  if(!okPhone(f('cp'))){toast('رقم الهاتف غير صحيح');return}
-  var z=zn(f('cz'));if(!z.id){toast('اختر المنطقة');return}
-  var now=Date.now(),o={id:'',store:U.u,cust:f('cn'),phone:f('cp'),addr:f('ca'),map:f('cm'),note:f('cno'),zone:z.id,zname:z.name,cod:Math.max(0,+f('cc')||0),
+  newOrder(U.u,{cust:f('cn'),phone:f('cp'),addr:f('ca'),map:f('cm'),note:f('cno'),zone:f('cz'),cod:f('cc')})}
+/* every new order goes through here: a store creates its own, the admin creates one for a store */
+function newOrder(store,v){
+  if(!v.cust||!v.phone||!v.addr){toast('يرجى تعبئة اسم الزبون والهاتف والعنوان');return}
+  if(!okPhone(v.phone)){toast('رقم الهاتف غير صحيح');return}
+  var z=zn(v.zone);if(!z.id){toast('اختر المنطقة');return}
+  var now=Date.now(),o={id:'',store:store,cust:v.cust,phone:v.phone,addr:v.addr,map:v.map||'',note:v.note||'',zone:z.id,zname:z.name,cod:Math.max(0,+v.cod||0),
     fee:z.fee,comm:null,drv:null,status:'pending',driver:'',ar:'',ts:now,log:[{s:'created',t:now}]};
-  if(CLOUD){addCloud(o);return}
-  var id=o.id='AF-'+S.next++;S.orders.unshift(o);
-  save();T='mine';Q='';F='';ENTER=1;HL=id;render();HL='';window.scrollTo(0,0);toast('تم إنشاء الطلب '+id)}
+  var go=function(){if(CLOUD)addCloud(o);else placeLocal(o)};
+  var dup=S.orders.filter(function(x){return x.store==store&&pkey(x.phone)==pkey(v.phone)&&['delivered','returned','cancelled'].indexOf(x.status)<0})[0];
+  if(dup){ask('لدى هذا المتجر طلب مفتوح لنفس الرقم: '+dup.id+' ('+ST[dup.status]+'). هل تريد إنشاء طلب جديد؟',go,'pri','إنشاء طلب جديد');return}
+  go()}
+function placeLocal(o){var id=o.id='AF-'+S.next++;S.orders.unshift(o);save();placed(id)}
+function placed(id){if(U.role=='store'){T='mine';Q='';F='';ENTER=1}closeSheet();HL=id;render();HL='';window.scrollTo(0,0);toast('تم إنشاء الطلب '+id)}
+function adminOrderSheet(){var st=S.users.filter(function(a){return a.role=='store'});
+  if(!st.length){toast('أضف متجراً أولاً من تبويب المستخدمون');return}
+  openSheet(shHead('طلب جديد لمتجر')+
+  '<div class="f"><label for="as">المتجر</label><select id="as">'+st.map(function(s){return '<option value="'+esc(s.u)+'">'+esc(s.name)+'</option>'}).join('')+'</select></div>'+
+  '<div class="g2"><div class="f"><label for="ac">اسم الزبون</label><input id="ac" data-focus></div><div class="f"><label for="ap">رقم الهاتف</label><input id="ap" type="tel" dir="ltr" inputmode="tel"></div></div>'+
+  '<div class="f"><label for="aa">العنوان بالتفصيل</label><textarea id="aa" rows="2"></textarea></div>'+
+  '<div class="g2"><div class="f"><label for="az">المنطقة</label><select id="az">'+S.zones.map(function(z){return '<option value="'+esc(z.id)+'">'+esc(z.name)+' — '+num(z.fee)+' د.ل</option>'}).join('')+'</select></div><div class="f"><label for="acc">المبلغ المطلوب تحصيله (د.ل)</label><input id="acc" type="number" min="0" value="0" inputmode="decimal"></div></div>'+
+  '<div class="f"><label for="am">رابط الموقع (اختياري)</label><input id="am" type="url" dir="ltr" placeholder="https://maps.google.com/..."></div>'+
+  '<div class="f"><label for="ano">ملاحظات للمندوب (اختياري)</label><input id="ano"></div>'+
+  '<button type="button" class="btn pri big block" onclick="adminAddOrder()">'+ic('plus',20)+'إنشاء الطلب</button>')}
+function adminAddOrder(){var g=function(i){return document.getElementById(i).value.trim()};
+  newOrder(g('as'),{cust:g('ac'),phone:g('ap'),addr:g('aa'),map:g('am'),note:g('ano'),zone:g('az'),cod:g('acc')})}
 function zfee(){var z=zn(document.getElementById('cz').value),c=+document.getElementById('cc').value||0,e=document.getElementById('fp');
   e.innerHTML='<span>رسوم التوصيل <b>'+fm(z.fee)+'</b></span><span>'+(c>0?'صافي المتجر بعد خصم التوصيل <b>'+fm(c-z.fee)+'</b>':'بدون تحصيل: تُحسب رسوم التوصيل على المتجر')+'</span>'}
 function cust(v){var o=S.orders.filter(function(x){return x.store==U.u&&x.cust==v})[0];if(!o)return;
   var set=function(i,val){var e=document.getElementById(i);if(e&&!e.value.trim()&&val)e.value=val};
   set('cp',o.phone);set('ca',o.addr);set('cm',o.map);
   var z=document.getElementById('cz');if(z&&S.zones.some(function(q){return q.id==o.zone})){z.value=o.zone;zfee()}}
-function assign(id,d){var o=findO(id);if(!o)return;o.driver=d;o.status=d?'out':'pending';o.reason='';lg(o,d?{s:'assigned',d:d}:{s:'unassigned'});
+function assign(id,d){var o=findO(id);if(!o||o.status=='cancelled')return;o.driver=d;o.status=d?'out':'pending';o.reason='';lg(o,d?{s:'assigned',d:d}:{s:'unassigned'});
   save();closeSheet();HL=id;render();HL='';toast(d?'تم تعيين الطلب '+id+' إلى '+un(d):'أُعيد الطلب '+id+' إلى الانتظار')}
 function setSt(id,s){
   ask(s=='delivered'?'تأكيد تسليم الطلب '+id+'؟':'تسجيل فشل تسليم الطلب '+id+'؟',
-    function(){var o=findO(id);o.status=s;lg(o,{s:s});save();render();toast(s=='delivered'?'تم تسجيل التسليم':'تم تسجيل الفشل')},
+    function(){var o=findO(id);if(!o||o.status!='out'){render();toast('تغيّرت حالة الطلب، راجع القائمة');return}o.status=s;lg(o,{s:s});save();render();toast(s=='delivered'?'تم تسجيل التسليم':'تم تسجيل الفشل')},
     s=='delivered'?'ok':'danger',s=='delivered'?'تم التسليم':'تسجيل الفشل')}
-function delOrder(id){ask('حذف الطلب '+id+'؟ لا يمكن التراجع بعد الحذف.',function(){if(CLOUD)PEND.push({t:'del',p:'orders/'+id});S.orders=S.orders.filter(function(x){return x.id!=id});save();render();toast('تم حذف الطلب '+id)},'danger','حذف الطلب')}
+function delOrder(id){var o=findO(id);if(!o||!canDelete(o)){toast('لا يمكن حذف هذا الطلب');return}
+  ask('حذف الطلب '+id+'؟ لا يمكن التراجع بعد الحذف.'+(o.status=='delivered'?' الطلب مسلّم وسيخرج من الحسابات.':''),function(){
+    if(CLOUD)PEND.push({t:'del',p:'orders/'+id});S.orders=S.orders.filter(function(x){return x.id!=id});save();render();toast('تم حذف الطلب '+id)},'danger','حذف الطلب')}
+/* admin powers: correct a status, cancel, restore, undo a settlement, rename. A settled order stays frozen so money never moves silently. */
+function statusSel(o){return '<div class="f"><label for="ss">تصحيح الحالة</label><select id="ss" data-id="'+esc(o.id)+'" onchange="setStatus(this.dataset.id,this.value)">'+STATUSES.map(function(s){return '<option value="'+s+'"'+(s==o.status?' selected':'')+'>'+ST[s]+'</option>'}).join('')+'</select></div>'}
+function setStatus(id,s){var o=findO(id);if(!o||!U||U.role!='admin')return;
+  var back=function(){var el=document.getElementById('ss');if(el&&o)el.value=o.status};
+  if(o.status==s)return;
+  if(settled(o)){back();toast('الطلب مسوّى، لا يمكن تغيير حالته. تراجع عن التسوية أولاً');return}
+  if(s=='out'&&!o.driver){back();toast('عيّن مندوباً للطلب أولاً');return}
+  ask('تغيير حالة '+id+' من «'+ST[o.status]+'» إلى «'+ST[s]+'»؟'+(s=='pending'&&o.driver?' سيُزال المندوب المعيّن.':''),function(){
+    var x=findO(id);if(!x)return;x.status=s;if(s=='pending')x.driver='';lg(x,{s:'status',to:s});save();closeSheet();HL=id;render();HL='';toast('تم تغيير الحالة إلى «'+ST[s]+'»')},'pri','تغيير الحالة')}
+function cancelSheet(id){var o=findO(id);if(!o||!U||U.role!='admin'||!canCancel(o))return;CR='';
+  openSheet(shHead('إلغاء '+esc(o.id))+'<div class="sub">سبب الإلغاء</div><div class="chips2">'+CANCEL_REASONS.map(function(r,i){return '<button type="button" class="chp" data-i="'+i+'" onclick="pickCR(this)">'+r+'</button>'}).join('')+'</div>'+
+  '<p class="mu">الطلب الملغى يخرج من حسابات المندوب والمتجر، ويبقى في السجل ويُؤرشف مع الشهر.'+(o.status=='delivered'?' هذا الطلب مسلّم: إلغاؤه يُزيل مبلغه من الحسابات.':'')+'</p>'+
+  '<button type="button" class="btn bad big block" id="cy" data-id="'+esc(o.id)+'" onclick="doCancel(this.dataset.id)" disabled>تأكيد الإلغاء</button>')}
+function pickCR(b){CR=CANCEL_REASONS[+b.dataset.i];[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b)});document.getElementById('cy').disabled=false}
+function doCancel(id){var o=findO(id);if(!o||!CR||!canCancel(o))return;o.status='cancelled';o.cr=CR;lg(o,{s:'cancelled',r:CR});save();closeSheet();HL=id;render();HL='';toast('أُلغي الطلب '+id)}
+function restoreOrder(id){var o=findO(id);if(!o||o.status!='cancelled')return;var s=o.driver?'out':'pending';
+  ask('إعادة الطلب '+id+' '+(s=='out'?'إلى المندوب '+un(o.driver)+' (في الطريق)':'إلى قائمة الانتظار')+'؟',function(){
+    var x=findO(id);if(!x||x.status!='cancelled')return;x.status=s;x.cr='';lg(x,{s:'restored'});save();closeSheet();HL=id;render();HL='';toast('أُعيد الطلب '+id)},'pri','إعادة الطلب')}
+/* undo a settlement: its orders go back to the open accounts. Refused when some of them were already archived with the month. */
+function unsettle(k){var x=(S.setl||[]).filter(function(r){return r.k==k})[0];if(!x||!U||U.role!='admin')return;
+  var f=x.role=='driver'?'dp':'sp',hit=S.orders.filter(function(o){return o[f]==x.t});
+  if(hit.length<x.n){toast('بعض طلبات هذه التسوية أُرشفت مع الشهر، ولا يمكن التراجع عنها');return}
+  ask('التراجع عن تسوية '+num(Math.abs(x.amt))+' د.ل مع '+x.name+'؟ تعود '+hit.length+' طلبات إلى الحسابات المفتوحة.',function(){
+    hit.forEach(function(o){delete o[f]});
+    S.setl=S.setl.filter(function(r){return r.k!=k});if(CLOUD)PEND.push({t:'del',p:'setl/'+k});
+    save();closeSheet();render();toast('تم التراجع عن التسوية')},'danger','التراجع')}
+function renameSheet(u){var a=usr(u);if(!a||!U||U.role!='admin')return;
+  openSheet(shHead('تعديل الاسم')+'<div class="f"><label for="rn">الاسم الظاهر في التطبيق</label><input id="rn" value="'+esc(a.name)+'" data-focus></div><button type="button" class="btn pri big block" data-u="'+esc(u)+'" onclick="renameUser(this.dataset.u)">حفظ</button>')}
+function renameUser(u){var v=document.getElementById('rn').value.trim();if(!v){toast('اكتب الاسم');return}
+  if(CLOUD){DB.doc('users/'+u).update({name:v}).then(function(){closeSheet();toast('تم حفظ الاسم')},function(e){toast('تعذّر الحفظ: '+fbErr(e))});return}
+  usr(u).name=v;save();closeSheet();render();toast('تم حفظ الاسم')}
 function atOffice(id){var o0=findO(id);if(!o0)return;
-  ask('تأكيد استلام الراجع '+id+' من المندوب '+un(o0.driver)+'؟',function(){var o=findO(id);o.status='atoffice';lg(o,{s:'atoffice',d:o.driver});save();closeSheet();HL=id;render();HL='';toast('تم استلام الراجع '+id+' في المكتب')},'pri','تأكيد الاستلام')}
+  ask('تأكيد استلام الراجع '+id+' من المندوب '+un(o0.driver)+'؟',function(){var o=findO(id);if(!o||o.status!='failed')return;o.status='atoffice';lg(o,{s:'atoffice',d:o.driver});save();closeSheet();HL=id;render();HL='';toast('تم استلام الراجع '+id+' في المكتب')},'pri','تأكيد الاستلام')}
 function toStore(id){var o=findO(id);if(!o)return;var adm=U.role=='admin';
   ask((adm?'تأكيد تسليم الراجع '+id+' إلى '+un(o.store)+'؟':'تأكيد استلام الراجع '+id+' من المكتب؟')+' الرواجع بدون رسوم ولا عمولة.',
-    function(){o=findO(id);if(!o)return;o.status='returned';lg(o,{s:'returned',by:U.u});save();closeSheet();HL=id;render();HL='';
+    function(){o=findO(id);if(!o||o.status!='atoffice')return;o.status='returned';lg(o,{s:'returned',by:U.u});save();closeSheet();HL=id;render();HL='';
       toast('تم تسجيل الراجع '+id)},'pri',adm?'تم التسليم للمتجر':'تأكيد الاستلام')}
 function failSheet(id){FR='';
   openSheet(shHead('فشل تسليم '+esc(id))+'<div class="sub">اختر سبب الفشل</div><div class="chips2">'+REASONS.map(function(r,i){return '<button type="button" class="chp" data-i="'+i+'" onclick="pickR(this)">'+r+'</button>'}).join('')+'</div><p class="mu">تبقى الشحنة بحوزتك حتى تسلّمها للمكتب.</p><button type="button" class="btn danger big block" id="fy" data-id="'+esc(id)+'" onclick="doFail(this.dataset.id)" disabled>تسجيل الفشل</button>')}
 function pickR(b){FR=REASONS[+b.dataset.i];[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b)});document.getElementById('fy').disabled=false}
-function doFail(id){var o=findO(id);if(!o||!FR)return;o.status='failed';o.reason=FR;lg(o,{s:'failed',r:FR});save();closeSheet();render();toast('تم تسجيل الفشل، سلّم الشحنة للمكتب')}
+function doFail(id){var o=findO(id);if(!o||!FR||o.status!='out')return;o.status='failed';o.reason=FR;lg(o,{s:'failed',r:FR});save();closeSheet();render();toast('تم تسجيل الفشل، سلّم الشحنة للمكتب')}
 function settle(role,u){
   var l=S.orders.filter(function(o){return role=='driver'?(o.driver==u&&dDue(o)):(o.store==u&&sDue(o))});if(!l.length){toast('لا يوجد ما يُسوّى');return}
   var net=r2(role=='driver'?dNet(l):sNet(l)),nm=un(u),a=num(Math.abs(net))+' د.ل',rec=(role=='driver')==(net>=0);
   ask((rec?'تأكيد استلام '+a+' من ':'تأكيد دفع '+a+' إلى ')+nm+'؟ عدد الطلبات: '+l.length,function(){var now=Date.now();l.forEach(function(o){o[role=='driver'?'dp':'sp']=now});
     S.setl=S.setl||[];S.setl.unshift({k:'s'+now+'-'+u,t:now,role:role,u:u,name:nm,amt:net,n:l.length});S.setl=S.setl.slice(0,200);save();render();toast('تمت التسوية مع '+nm)},'pri',rec?'تم الاستلام':'تم الدفع')}
-function editOrder(id){var o=findO(id);if(!o||o.status!='pending')return;
+function editOrder(id){var o=findO(id);if(!o||!canEdit(o))return;
   openSheet(shHead('تعديل '+esc(o.id))+
   '<div class="f"><label for="e1">اسم الزبون</label><input id="e1" value="'+esc(o.cust)+'"></div>'+
   '<div class="f"><label for="e2">رقم الهاتف</label><input id="e2" type="tel" dir="ltr" inputmode="tel" value="'+esc(o.phone)+'"></div>'+
@@ -516,7 +579,7 @@ function editOrder(id){var o=findO(id);if(!o||o.status!='pending')return;
   '<div class="f"><label for="e5">المبلغ المطلوب تحصيله (د.ل)</label><input id="e5" type="number" min="0" inputmode="decimal" value="'+(+o.cod||0)+'"></div></div>'+
   '<div class="f"><label for="e6">ملاحظات للمندوب (اختياري)</label><input id="e6" value="'+esc(o.note||'')+'"></div>'+
   '<button type="button" class="btn pri big block" data-id="'+esc(o.id)+'" onclick="saveEdit(this.dataset.id)">حفظ التعديل</button>')}
-function saveEdit(id){var o=findO(id);if(!o||o.status!='pending'){closeSheet();toast('لا يمكن تعديل الطلب بعد خروجه للتوصيل');return}
+function saveEdit(id){var o=findO(id);if(!o||!canEdit(o)){closeSheet();toast('لا يمكن تعديل هذا الطلب الآن');return}
   var g=function(i){return document.getElementById(i).value.trim()},c=g('e1'),ph=g('e2'),a=g('e3');
   if(!c||!a||!okPhone(ph)){toast('تحقق من الاسم ورقم الهاتف والعنوان');return}
   var z=zn(g('e4')),zoneChanged=!!z.id&&z.id!=o.zone;o.cust=c;o.phone=ph;o.addr=a;
@@ -532,12 +595,22 @@ function doLive(){var v=document.getElementById('lpw').value.trim();if(v.length<
   var demo={store1:1,store2:1,driver1:1,driver2:1};
   S.users=S.users.filter(function(a){return !(demo[a.u]&&a.p=='1234')});usr('admin').p=v;
   S.orders=[];S.archive=[];S.setl=[];S.next=1001;S.period=ym(new Date());S.closedFor='';save();closeSheet();render();toast('بدأ التشغيل الفعلي، أضف حسابات المتاجر والمندوبين')}
-function backup(){var txt=JSON.stringify(S),name='ain-al-faras-'+ym(new Date())+'-'+String(new Date().getDate()).padStart(2,'0')+'.json',
-  done=function(){S.bk=Date.now();save();if(!SH)render();toast('تم تنزيل النسخة الاحتياطية')},bad=function(){toast('تعذّر تنزيل النسخة')};
-  var plain=function(){try{var a=document.createElement('a'),url=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},3000);done()}catch(e){bad()}};
+function backup(){var txt=JSON.stringify(S),name='ain-al-faras-'+ym(new Date())+'-'+String(new Date().getDate()).padStart(2,'0')+'.json';
+  saveFile(name,txt,'application/json','تم تنزيل النسخة الاحتياطية',function(){S.bk=Date.now();save();if(!SH)render()})}
+/* one way to hand a file to the person: the desktop app's downloads when available, otherwise a plain download */
+function saveFile(name,txt,mime,okMsg,onOk){
+  var done=function(){if(onOk)onOk();toast(okMsg)},bad=function(){toast('تعذّر التنزيل')};
+  var plain=function(){try{var a=document.createElement('a'),url=URL.createObjectURL(new Blob([txt],{type:mime}));a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},3000);done()}catch(e){bad()}};
   if(window.claude&&typeof window.claude.use=='function'){window.claude.use('downloads').then(function(d){if(!d){bad();return}
     return d.save({filename:name,data:txt}).then(done,function(e){if(!e||e.code!='declined')bad()})},bad)}
   else plain()}
+/* Excel-ready CSV of the current period (UTF-8 with BOM so Arabic opens correctly) */
+function exportCsv(){var q=function(v){v=v==null?'':String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  var head=['الكود','تاريخ الإنشاء','المتجر','المندوب','المنطقة','الزبون','الهاتف','المحصّل','رسوم التوصيل','حصة المكتب','حصة المندوب','الحالة','تسوية المندوب','تسوية المتجر','السبب'];
+  var rows=S.orders.slice().sort(function(a,b){return (a.ts||0)-(b.ts||0)}).map(function(o){return [o.id,o.ts?dstr(o.ts):'',un(o.store),o.driver?un(o.driver):'',znm(o),o.cust,o.phone,o.cod||0,o.fee||0,
+    hasC(o)?o.comm:'',hasC(o)?o.drv:'',ST[o.status]||o.status,o.dp?dstr(o.dp):'',o.sp?dstr(o.sp):'',o.cr||o.reason||'']});
+  var txt='\uFEFF'+[head].concat(rows).map(function(r){return r.map(q).join(',')}).join('\r\n');
+  saveFile('ain-al-faras-'+S.period+'.csv',txt,'text/csv;charset=utf-8','تم تنزيل الكشف',null)}
 function restore(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();
   r.onload=function(){var d=null;try{d=JSON.parse(r.result)}catch(e){}
     if(!d||!Array.isArray(d.users)||!Array.isArray(d.orders)||!Array.isArray(d.zones)||!d.users.some(function(a){return a&&a.role=='admin'&&a.u&&a.p})){toast('الملف ليس نسخة احتياطية صحيحة');return}
@@ -588,15 +661,16 @@ function showOrder(id){
   var o=findO(id);if(!o)return;
   var adm=U.role=='admin',own=o.store==U.u,drivers=S.users.filter(function(u){return u.role=='driver'}),isR=isRet(o),open=isOpenRet(o),done=o.status=='delivered'||o.status=='returned';
   var steps=(o.log&&o.log.length)?o.log:[{s:'created',t:o.ts||0}];
-  var LG={created:['تم إنشاء الطلب',''],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت حصة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
+  var LG={created:['تم إنشاء الطلب',''],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت حصة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
   var tl='<ul class="tl">'+steps.map(function(e){var g=LG[e.s]||[e.s,''];
-    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(un(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'');
+    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(un(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+(e.s=='status'?ST[e.to]:'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
     return '<li class="'+g[1]+'"><b>'+txt+'</b><span>'+(e.t?fmtT(e.t):esc(o.date||''))+'</span></li>'}).join('')+'</ul>';
   var rows;
   if(isR){rows=[['الرسوم','لا رسوم ولا عمولة على الراجع']]}
   else{rows=[['التحصيل من الزبون',o.cod>0?fm(o.cod):'بدون تحصيل'],['رسوم التوصيل',fm(o.fee)]];
     if(adm)rows.push(['حصة المكتب',hasC(o)?fm(o.comm):'عمولة غير محددة'],['حصة المندوب',hasC(o)?fm(o.drv):'عمولة غير محددة']);else rows.push(['الصافي للمتجر عند التسليم',fm(o.cod-o.fee)]);
     if(o.status=='delivered'){if(adm)rows.push(['تسوية المندوب',o.dp?fmtT(o.dp):'لم تتم بعد']);rows.push(['تسوية المتجر',o.sp?fmtT(o.sp):'لم تتم بعد'])}}
+  if(isCancel(o))rows=[['المبالغ','الطلب ملغى، لا يدخل في أي حساب']];
   var cmForm=(adm&&!isR&&['pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="cmx">حصة المكتب من رسوم التوصيل (د.ل)</label><div class="zc-f"><input id="cmx" type="number" min="0" max="'+o.fee+'" step="0.5" inputmode="decimal" dir="ltr" value="'+(hasC(o)?o.comm:'')+'" data-focus><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setComm(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">المندوب يأخذ الباقي من رسوم التوصيل. قبل تحديدها لا يُحسب الطلب في حساب المندوب.</p></div>':'';
   var act='',b1='<button type="button" class="btn pri big block" data-id="'+esc(o.id)+'" onclick="';
   if(adm&&o.status=='failed')act=b1+'atOffice(this.dataset.id)">'+ic('check',18)+'استلام الراجع من المندوب</button>';
@@ -608,13 +682,17 @@ function showOrder(id){
     (o.note?'<div class="note">ملاحظة: '+esc(o.note)+'</div>':'')+
     '<div class="acts"><a class="btn" href="tel:'+esc(dg(o.phone))+'">'+ic('phone',18)+'اتصال</a><a class="btn" target="_blank" rel="noopener" href="'+esc(wa(o))+'">'+ic('chat',18)+'واتساب</a><a class="btn" target="_blank" rel="noopener" href="'+esc(mapUrl(o))+'">'+ic('pin',18)+'الخريطة</a></div>'+
     (isR&&o.reason?'<div class="why">سبب الإرجاع: '+esc(o.reason)+'</div>':'')+act+
-    (adm&&!done?'<div class="f"><label for="sa">'+(isR?'إعادة الإرسال إلى':'المندوب')+'</label><select id="sa" data-id="'+esc(o.id)+'" onchange="assign(this.dataset.id,this.value)"><option value="">'+(isR?'اختر مندوباً':'بدون مندوب')+'</option>'+
+    (adm&&!done&&!isCancel(o)?'<div class="f"><label for="sa">'+(isR?'إعادة الإرسال إلى':'المندوب')+'</label><select id="sa" data-id="'+esc(o.id)+'" onchange="assign(this.dataset.id,this.value)"><option value="">'+(isR?'اختر مندوباً':'بدون مندوب')+'</option>'+
       drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!open&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div>':'')+
+    (adm&&!isCancel(o)&&!settled(o)?statusSel(o):'')+
     '<div><div class="sub">المبالغ</div><div class="dl">'+rows.map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'+cmForm+'</div>'+
     '<div><div class="sub" style="margin-bottom:10px">مسار الطلب</div>'+tl+'</div>'+
     '<details class="acc"><summary>رسالة جاهزة للزبون</summary><div class="accb"><textarea id="msg" rows="3" readonly>'+esc(msgFor(o))+'</textarea><button type="button" class="btn block" onclick="copyTxt(document.getElementById(\'msg\').value,\'تم نسخ الرسالة\')">'+ic('copy',18)+'نسخ الرسالة</button></div></details>'+
+    (adm&&canCancel(o)?'<button type="button" class="btn bad block" style="margin-bottom:10px" data-id="'+esc(o.id)+'" onclick="cancelSheet(this.dataset.id)">'+ic('x',18)+'إلغاء الطلب</button>':'')+
+    (adm&&isCancel(o)?'<button type="button" class="btn pri block" style="margin-bottom:10px" data-id="'+esc(o.id)+'" onclick="restoreOrder(this.dataset.id)">'+ic('check',18)+'إعادة الطلب</button>':'')+
     '<div class="row"><button type="button" class="btn" data-t="'+esc(o.id)+'" onclick="copyTxt(this.dataset.t,\'تم نسخ الكود\')">'+ic('copy',16)+'نسخ الكود</button>'+
-    ((adm||own)&&o.status=='pending'?'<button type="button" class="btn" data-id="'+esc(o.id)+'" onclick="editOrder(this.dataset.id)">تعديل</button><button type="button" class="btn bad" data-id="'+esc(o.id)+'" onclick="delOrder(this.dataset.id)">'+ic('trash',16)+'حذف الطلب</button>':'')+'</div>')}
+    (canEdit(o)?'<button type="button" class="btn" data-id="'+esc(o.id)+'" onclick="editOrder(this.dataset.id)">'+ic('edit',16)+'تعديل</button>':'')+
+    (canDelete(o)?'<button type="button" class="btn bad" data-id="'+esc(o.id)+'" onclick="delOrder(this.dataset.id)">'+ic('trash',16)+'حذف الطلب</button>':'')+'</div>')}
 
 /* ---- shared pieces ---- */
 function pg(t,s){return '<div class="pg"><h1>'+t+'</h1>'+(s?'<p>'+s+'</p>':'')+'</div>'}
@@ -625,7 +703,7 @@ function tiles(a){return '<div class="tiles" style="--n:'+(a.length==4?2:Math.mi
 function sec(t,b){return '<section class="card"><h2 class="ct">'+t+'</h2>'+b+'</section>'}
 function tbl(head,rows,foot){return '<div class="tb"><table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>'+(foot?'<tfoot>'+foot+'</tfoot>':'')+'</table></div>'}
 function chips(base){
-  return '<div class="chips">'+['','pending','out','delivered','ret'].map(function(k){
+  return '<div class="chips">'+['','pending','out','delivered','ret','cancelled'].map(function(k){
     var n=k=='ret'?base.filter(isOpenRet).length:k?base.filter(function(o){return o.status==k}).length:base.length;
     return '<button type="button" class="chp'+(F==k?' on':'')+(((k=='pending'&&U.role=='admin')||k=='ret')&&n?' hot':'')+'" data-k="'+k+'" onclick="setF(this.dataset.k)">'+(k=='ret'?'الرواجع':k?ST[k]:'الكل')+' <b>'+n+'</b></button>'}).join('')+'</div>'}
 function search(){return '<div class="search">'+ic('search',18)+'<input id="q" type="search" placeholder="ابحث بالكود أو اسم الزبون أو الهاتف" value="'+esc(Q)+'" oninput="Q=this.value;refList()" aria-label="بحث في الطلبات"></div>'}
@@ -638,11 +716,11 @@ function oc(o,m){
       drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!isOpenRet(o)&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>';
     var act=o.status=='failed'?'<button type="button" class="btn sm pri"'+bid+' onclick="atOffice(this.dataset.id)">'+ic('check',16)+'استلمت الراجع</button>':
             o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'سُلّم للمتجر</button>':'';
-    var tail=o.status=='delivered'?'<span class="mu st">'+ic('check',15)+'سلّمه '+esc(un(o.driver))+'</span>':
+    var tail=o.status=='cancelled'?'<span class="mu st">'+ic('x',15)+'ملغى</span>':o.status=='delivered'?'<span class="mu st">'+ic('check',15)+'سلّمه '+esc(un(o.driver))+'</span>':
              o.status=='returned'?'<span class="mu st">'+ic('check',15)+'أُرجع للمتجر</span>':sel+act;
     foot='<div class="oc-f"><span class="mu st">'+ic('store',15)+esc(un(o.store))+'</span>'+tail+'</div>';
   }else{
-    var tail2=o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'تأكيد استلام الراجع</button>':
+    var tail2=o.status=='cancelled'?'<span class="mu st">'+ic('x',15)+'أُلغي الطلب</span>':o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'تأكيد استلام الراجع</button>':
               o.status=='failed'?'<span class="mu st">'+ic('nav',15)+'الشحنة مع المندوب '+esc(un(o.driver))+'</span>':
               o.status=='returned'?'<span class="mu st">'+ic('check',15)+'تم الاستلام</span>':
               (o.driver?'<span class="mu st">'+ic('nav',15)+'المندوب '+esc(un(o.driver))+'</span>':'<span class="mu">بانتظار تعيين مندوب</span>');
@@ -662,7 +740,7 @@ function listHtml(){
 /* ---- finance ---- */
 function setlHtml(role,u){var adm=U.role=='admin',l=(S.setl||[]).filter(function(x){return (!role||x.role==role)&&(!u||x.u==u)}).slice(0,adm?12:6);if(!l.length)return '';
   return sec('آخر التسويات',l.map(function(x){var rec=(x.role=='driver')==(x.amt>=0);
-    return '<div class="urow"><div class="ut"><b>'+(adm?esc(x.name):(rec?'سلّمت للشركة':'استلمت من الشركة'))+'</b><span class="mu">'+fmtT(x.t)+' · الطلبات: '+x.n+'</span></div>'+(adm?'<span class="chip">'+(rec?'استلام':'دفع')+'</span>':'')+'<b class="amt">'+fm(Math.abs(x.amt))+'</b></div>'}).join(''))}
+    return '<div class="urow"><div class="ut"><b>'+(adm?esc(x.name):(rec?'سلّمت للشركة':'استلمت من الشركة'))+'</b><span class="mu">'+fmtT(x.t)+' · الطلبات: '+x.n+'</span></div>'+(adm?'<span class="chip">'+(rec?'استلام':'دفع')+'</span>':'')+'<b class="amt">'+fm(Math.abs(x.amt))+'</b>'+(adm?'<button type="button" class="btn sm ghost" data-k="'+esc(x.k)+'" onclick="unsettle(this.dataset.k)">تراجع</button>':'')+'</div>'}).join(''))}
 function unsetSec(){var l=S.orders.filter(function(o){return o.status=='delivered'&&!hasC(o)});if(!l.length)return '';
   return sec('طلبات بدون عمولة محددة ('+l.length+')','<p class="mu" style="margin-bottom:10px">حدّد حصة المكتب لكل طلب من تفاصيله. الطلب بدون عمولة لا يُحسب في حساب المندوب.</p>'+
   l.map(function(o){return '<div class="urow"><span class="code">'+esc(o.id)+'</span><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu">'+esc(un(o.driver))+'</span></div><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="showOrder(this.dataset.id)">تحديد</button></div>'}).join(''))}
@@ -703,7 +781,7 @@ function vLogin(){return '<div class="lhero"><div class="in lh">'+logo(236)+'<h1
 '<button type="button" class="chp" data-u="driver1" data-p="1234" onclick="fill(this.dataset.u,this.dataset.p)">مندوب</button></div></div></div>')}
 
 function vAdmin(){
-  if(T=='orders')return pg('الطلبات','تظهر أولاً الطلبات التي تحتاج تعيين مندوب أو متابعة راجع')+'<div class="tools">'+chips(S.orders)+search()+'</div><div id="ol">'+listHtml()+'</div>';
+  if(T=='orders')return pg('الطلبات','تظهر أولاً الطلبات التي تحتاج تعيين مندوب أو متابعة راجع')+'<div class="row" style="margin:-4px 0 14px"><button type="button" class="btn pri" onclick="adminOrderSheet()">'+ic('plus',18)+'طلب جديد لمتجر</button></div>'+'<div class="tools">'+chips(S.orders)+search()+'</div><div id="ol">'+listHtml()+'</div>';
   if(T=='fin'){
     var dl=S.orders.filter(function(o){return o.status=='delivered'}),rt=S.orders.filter(function(o){return o.status=='returned'}),zr={},
         dr=S.users.filter(function(u){return u.role=='driver'}),st=S.users.filter(function(u){return u.role=='store'});
@@ -711,15 +789,15 @@ function vAdmin(){
     var zk=Object.keys(zr),act=S.orders.filter(function(o){return o.status=='pending'||o.status=='out'}).length;
     return pg('المالية','كشف '+pl(S.period))+
     hero('صافي عمولة المكتب',sum(dl,'comm'),[['رسوم التوصيل',fm(sum(dl,'fee'))],['مستحقات المندوبين',fm(sum(dl,'drv'))]])+
-    tiles([['تم التسليم',dl.length],['رواجع مفتوحة',S.orders.filter(isOpenRet).length],['قيد التنفيذ',act]])+unsetSec()+dueSec()+
+    tiles([['تم التسليم',dl.length],['رواجع مفتوحة',S.orders.filter(isOpenRet).length],['قيد التنفيذ',act],['ملغاة',S.orders.filter(isCancel).length]])+unsetSec()+dueSec()+
     sec('حسب المنطقة',zk.length?tbl(['المنطقة','طلبات','الرسوم','المكتب','المندوب'],zk.map(function(z){var r=zr[z];return '<tr><td>'+esc(z)+'</td><td>'+r.n+'</td><td>'+fm(r.f)+'</td><td>'+fm(r.c)+'</td><td>'+fm(r.d)+'</td></tr>'})):'<p class="mu">لا توجد طلبات مسلّمة بعد.</p>')+
     sec('حسب المندوب',tbl(['المندوب','طلبات','المحصّل','عمولته'],dr.map(function(d){var l=dl.filter(function(o){return o.driver==d.u});return '<tr><td>'+esc(d.name)+'</td><td>'+l.length+'</td><td>'+fm(sum(l,'cod'))+'</td><td>'+fm(sum(l,'drv'))+'</td></tr>'})))+
     sec('حسب المتجر',tbl(['المتجر','طلبات','المحصّل','رسوم التوصيل','صافيه'],st.map(function(s){var l=dl.filter(function(o){return o.store==s.u});return '<tr><td>'+esc(s.name)+'</td><td>'+l.length+'</td><td>'+fm(sum(l,'cod'))+'</td><td>'+fm(sum(l,'fee'))+'</td><td>'+fm(sum(l,'cod')-sum(l,'fee'))+'</td></tr>'})))+
     setlHtml()+
-    sec('إغلاق الشهر','<p class="mu" style="margin-bottom:12px">يُغلق الشهر تلقائياً في آخر يوم منه بعد الساعة 11 مساءً، وتنتقل الطلبات المنتهية والمسوّاة إلى الأرشيف. الطلب الذي لم يُسوَّ حسابه يبقى مفتوحاً للشهر التالي. يمكنك الإغلاق يدوياً في أي وقت.</p><button type="button" class="btn" onclick="manualClose()">'+ic('archive',18)+'إغلاق الشهر الآن</button>')}
+    sec('تصدير الكشف','<p class="mu" style="margin-bottom:12px">ملف Excel بكل طلبات الشهر الحالي: الحالات والمبالغ والتسويات والأسباب.</p><button type="button" class="btn" onclick="exportCsv()">'+ic('archive',18)+'تنزيل الكشف (CSV)</button>')+sec('إغلاق الشهر','<p class="mu" style="margin-bottom:12px">يُغلق الشهر تلقائياً في آخر يوم منه بعد الساعة 11 مساءً، وتنتقل الطلبات المنتهية والمسوّاة إلى الأرشيف. الطلب الذي لم يُسوَّ حسابه يبقى مفتوحاً للشهر التالي. يمكنك الإغلاق يدوياً في أي وقت.</p><button type="button" class="btn" onclick="manualClose()">'+ic('archive',18)+'إغلاق الشهر الآن</button>')}
   if(T=='users'){
     return pg('المستخدمون','المتاجر والمندوبون الذين يمكنهم الدخول')+
-    sec('الحسابات',S.users.map(function(a){return '<div class="urow"><span class="av2">'+esc(a.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(a.name)+'</b><span class="mu ltr">@'+esc(a.u)+'</span></div><span class="chip">'+RL[a.role]+'</span>'+
+    sec('الحسابات',S.users.map(function(a){return '<div class="urow"><span class="av2">'+esc(a.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(a.name)+'</b><span class="mu ltr">@'+esc(a.u)+'</span></div><span class="chip">'+RL[a.role]+'</span>'+'<button type="button" class="btn icon sm ghost" aria-label="تعديل اسم '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="renameSheet(this.dataset.id)">'+ic('edit',18)+'</button>'+
       (a.role=='admin'?'':'<button type="button" class="btn icon sm ghost" aria-label="تغيير كلمة مرور '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="showPw(this.dataset.id)">'+ic('key',18)+'</button><button type="button" class="btn icon sm ghost" aria-label="حذف '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="delUser(this.dataset.id)">'+ic('trash',18)+'</button>')+'</div>'}).join(''))+
     '<section class="card"><h2 class="ct">إضافة حساب</h2><div class="g2"><div class="f"><label for="un">الاسم</label><input id="un"></div><div class="f"><label for="ur">الدور</label><select id="ur"><option value="store">متجر</option><option value="driver">مندوب</option></select></div>'+
     '<div class="f"><label for="uu">اسم المستخدم</label><input id="uu" dir="ltr" autocomplete="off" autocapitalize="none"></div><div class="f"><label for="up">كلمة المرور</label><input id="up" dir="ltr" autocomplete="off"></div></div>'+
@@ -735,7 +813,7 @@ function vAdmin(){
     '<section class="card"><h2 class="ct">إضافة مدينة خارجية</h2><div class="g2"><div class="f"><label for="zn">اسم المدينة</label><input id="zn"></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
   return pg('الأرشيف','تقارير الأشهر المغلقة')+(S.archive.length?S.archive.map(function(a){
     return '<section class="card"><div class="oc-h"><h2 class="ct" style="margin:0">تقرير '+esc(pl(a.label))+'</h2><span class="mu">أُغلق '+esc(a.date)+'</span></div><div class="kv">'+
-    [['الطلبات المنتهية',a.total],['تم التسليم',a.delivered],['المحصّل من الزبائن',fm(a.cod||0)],['رواجع',a.returned!=null?a.returned:(a.failed||0)],['رسوم التوصيل',fm(a.fees)],['عمولة المكتب',fm(a.comm)],['مستحقات المندوبين',fm(a.drv)]].map(function(k){return '<div><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join('')+'</div></section>'}).join(''):
+    [['الطلبات المنتهية',a.total],['تم التسليم',a.delivered],['ملغاة',a.cancelled||0],['المحصّل من الزبائن',fm(a.cod||0)],['رواجع',a.returned!=null?a.returned:(a.failed||0)],['رسوم التوصيل',fm(a.fees)],['عمولة المكتب',fm(a.comm)],['مستحقات المندوبين',fm(a.drv)]].map(function(k){return '<div><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join('')+'</div></section>'}).join(''):
     '<section class="card">'+empty('archive','لا توجد تقارير بعد','يُنشأ التقرير تلقائياً عند إغلاق الشهر.')+'</section>')}
 
 function vStore(){
@@ -812,17 +890,21 @@ function leave(){detach();closeSheet();U=null;S=blank();BUSY=0;var known=0;try{k
   DB.doc('logins/admin').get().then(function(d){if(d.exists){try{localStorage.setItem('af_live','1')}catch(e){}BOOT=''}else BOOT='setup';render()},
     function(e){var c=e&&e.code;dbg(e);if(c=='permission-denied')BOOT='rules';else if(c=='not-found'){BOOT='rules';LERR='قاعدة بيانات Firestore لم تُنشأ بعد في مشروع Firebase.'}else BOOT='';render()})}
 /* RESTORED: this sign-in was remembered from an earlier visit, not typed just now. If the server refuses it, that is an expired session, not a blocked account. */
-function enter(fu){RESTORED=TRY?0:1;TRY=0;BOOT='load';render();var name=String(fu.email||'').split('@')[0].split('.')[0];
+/* Only the first admin (admin.1) may repair its own profile: a missing or stale one is rewritten with the current sign-in. */
+var HEAL_MSG='تعذّر إصلاح حساب المدير. انشر قواعد Firestore المحدّثة (ملف firestore.rules) ثم أعد المحاولة.';
+function enter(fu){RESTORED=TRY?0:1;TRY=0;BOOT='load';render();var name=String(fu.email||'').split('@')[0].split('.')[0],first=name=='admin'&&String(fu.email||'').indexOf('admin.1@')==0;
   var pr=DB.doc('users/'+name),hit=function(d){var x=d&&d.exists?d.data():null;return x&&x.uid==fu.uid?x:null};
+  var heal=function(e){if(!first||!e||e.code!='permission-denied')throw e;
+    return DB.doc('users/admin').set({name:'مدير النظام',role:'admin',uid:fu.uid}).then(function(){return pr.get({source:'server'})},function(e2){throw{code:'af/heal',message:e2&&e2.message}})};
   /* The local copy only speeds up start and keeps the app usable offline. After a password reset it still holds the old sign-in,
      so a copy that does not match must never lock the user out: the server settles it. */
-  pr.get({source:'cache'}).catch(function(){return null}).then(function(d){return hit(d)?d:pr.get({source:'server'})}).then(function(d){var x=hit(d);
-    if(!x)throw{code:'af/off',message:(d.exists?'profile belongs to another sign-in: ':'no profile: ')+name};
+  pr.get({source:'cache'}).catch(function(){return null}).then(function(d){return hit(d)?d:pr.get({source:'server'}).catch(heal)}).then(function(d){var x=hit(d);
+    if(!x)throw{code:'af/off',message:(d&&d.exists?'profile belongs to another sign-in: ':'no profile: ')+name};
     try{localStorage.setItem('af_live','1')}catch(e){}
     U={u:name,name:x.name,role:x.role,uid:x.uid};S=blank();S.users=[U];T=home(U.role);
     try{var st=localStorage.getItem('af_t');if(TABS[U.role].some(function(q){return q[0]==st}))T=st}catch(e){}
     Q='';F='';attach()})
-  .catch(function(e){var c=e&&e.code;dbg(e);if(c=='af/off'||c=='permission-denied')kick();else{BOOT='err';render()}})}
+  .catch(function(e){var c=e&&e.code;dbg(e);if(c=='af/heal'){LERR=HEAL_MSG;RESTORED=0;if(FA)FA.signOut();return}if(c=='af/off'||c=='permission-denied')kick();else{BOOT='err';render()}})}
 function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collection(n)},q=C('orders').where('ar','==','');
   if(r=='store')q=C('orders').where('store','==',me).where('ar','==','');
   if(r=='driver')q=C('orders').where('driver','==',me).where('ar','==','');
@@ -862,7 +944,7 @@ function cloudSave(){if(!U||!DB)return;var w=PEND,FV=firebase.firestore.FieldVal
     bt.commit().catch(function(e){toast('تعذّر الحفظ: '+fbErr(e))})})(w.slice(i,i+400))}
 function addCloud(o){if(BUSY)return;BUSY=1;var cr=DB.doc('meta/counter');
   DB.runTransaction(function(tx){return tx.get(cr).then(function(d){if(!d.exists)throw{code:'af/setup'};var n=d.data().next;o.id='AF-'+n;tx.update(cr,{next:n+1});tx.set(DB.doc('orders/'+o.id),o);return o.id})})
-  .then(function(id){BUSY=0;T='mine';Q='';F='';ENTER=1;HL=id;render();HL='';window.scrollTo(0,0);toast('تم إنشاء الطلب '+id)},
+  .then(function(id){BUSY=0;placed(id)},
         function(e){BUSY=0;toast('تعذّر إنشاء الطلب: '+fbErr(e))})}
 /* a password reset creates a fresh sign-in (username.N) and points the profile at it; old sign-ins stop matching the profile uid */
 function mkAuth(u,v,pw,tries){var app=firebase.initializeApp(CFG,'aux'+(++AUX)),au=app.auth(),fin=function(){var d=function(){try{app.delete()}catch(e){}};try{au.signOut().then(d,d)}catch(e){d()}};

@@ -1,0 +1,26 @@
+// Runs the page through the admin flows twice: once as a local demo (no Firebase),
+// once against an in-memory stand-in for Firebase that mirrors the security rules for profiles.
+// Usage: node tests/run-all.js      (needs the `playwright` package and a Chromium it can launch)
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+// the local copy is the same page with the Firebase config switched off
+const local = html.replace(/var CFG=\{[\s\S]*?\},VER=/, 'var CFG=null,VER=');
+if (local === html) throw new Error('could not switch Firebase off in index.html');
+const localPath = path.join(os.tmpdir(), 'ain-al-faras-local-' + process.pid + '.html');
+fs.writeFileSync(localPath, local, 'utf8');
+
+const run = (file, args) => execFileSync(process.execPath, [path.join(__dirname, file), ...args], { stdio: 'inherit' });
+try {
+  console.log('== local demo ==');
+  run('local-flow.js', [localPath]);
+  console.log('== cloud (offline Firebase stand-in) ==');
+  run('cloud-flow.js', [path.join(root, 'index.html')]);
+  console.log('\nALL SUITES PASSED');
+} finally {
+  fs.unlinkSync(localPath);
+}
