@@ -32,13 +32,18 @@ const FILE = 'file://' + process.argv[2];
   await page.click('form.card button[type=submit]');
   await page.waitForTimeout(200);
   let o = await orders();
-  check('store creates order AF-1001', o.length === 1 && o[0].id === 'AF-1001' && o[0].status === 'pending', o.map(x => x.id + ':' + x.status));
+  check('store creates shipping request AF-1001', o.length === 1 && o[0].id === 'AF-1001' && o[0].status === 'request', o.map(x => x.id + ':' + x.status));
   await logout();
 
-  // 2. admin assigns driver, sends out
+  // 2. admin accepts the request into the warehouse, then assigns a driver (sends it out)
   await login('admin', 'admin123');
   await page.click('.oc .lnk');
   await page.waitForSelector('.sheet');
+  check('a request has no driver picker before it is accepted', (await page.locator('#sa').count()) === 0);
+  await page.click('.sheet button:has-text("قبول الطلب وإدخاله المخزن")'); await page.waitForTimeout(150);
+  o = await orders();
+  check('accepted request moves to the warehouse (pending)', o[0].status === 'pending' && o[0].log.some(e => e.s === 'accepted'), o[0].status);
+  await page.click('.oc .lnk'); await page.waitForSelector('.sheet');
   await page.selectOption('#sa', 'driver1');
   await page.waitForTimeout(150);
   o = await orders();

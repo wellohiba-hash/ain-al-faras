@@ -1,0 +1,132 @@
+// Shipping requests: a store's order starts as طلب شحن, the admin accepts it into المخزن,
+// a driver assignment makes it مع المندوب. The admin can deliver or fail any driver's order,
+// and the orders search matches the city (with Arabic spelling tolerance).
+// Usage: node tests/requests-flow.js <path to a local copy of index.html>
+const { chromium } = require('playwright');
+const FILE = 'file://' + process.argv[2];
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|ERR_INTERNET|ERR_NAME|fonts\.g|gstatic/.test(m.text())) errors.push('CONSOLE ' + m.text()); });
+  await page.goto(FILE);
+  const st = () => page.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
+  const byId = async (id) => (await st()).orders.find(o => o.id === id);
+  const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : '')); if (!cond) errors.push('FAILED: ' + name); };
+  const login = async (u, p) => {
+    await page.fill('#lu', u); await page.fill('#lp', p);
+    await page.click('.lform button[type=submit]');
+    await page.waitForSelector('nav.nav', { timeout: 5000 });
+  };
+  const logout = async () => {
+    await page.click('button.me'); await page.click('.sheet button:has-text("تسجيل الخروج")');
+    await page.waitForSelector('.lform', { timeout: 5000 });
+  };
+  const tab = async (label) => { await page.click('nav.nav button:has-text("' + label + '")'); await page.waitForTimeout(120); };
+  const confirmAsk = async () => { await page.click('.sheet #ay'); await page.waitForTimeout(200); };
+  const cards = () => page.locator('#ol .oc').count();
+  const search = async (q) => { await page.fill('#q', q); await page.waitForTimeout(120); };
+  const newOrder = async (cust, phone, addr, city) => {
+    await tab('طلب جديد');
+    if (city) await page.selectOption('#czc', city);
+    await page.fill('#cn', cust); await page.fill('#cp', phone); await page.fill('#ca', addr); await page.fill('#cc', '0');
+    await page.click('form.card button[type=submit]'); await page.waitForTimeout(250);
+  };
+
+  // 0. admin adds a new city (Ghadames) with its price
+  await login('admin', 'admin123');
+  await tab('الأسعار');
+  await page.fill('#zn', 'غدامس'); await page.fill('#zf', '40');
+  await page.click('button:has-text("إضافة")'); await page.waitForTimeout(150);
+  await logout();
+
+  // 1. store sends four shipping requests
+  await login('store1', '1234');
+  await newOrder('علي الفيتوري', '0912345678', 'طرابلس - حي الأندلس', 'طرابلس');
+  await newOrder('مصراتي', '0918887766', 'مصراتة - الشارع الرئيسي', 'مصراتة');
+  await newOrder('عبد السلام غدامسي', '0915550001', 'غدامس - السوق', 'غدامس');
+  await newOrder('سالم الزاوي', '0915550002', 'الزاوية - شارع الجمهورية', 'الزاوية');
+  let s = await st();
+  check('store requests start as طلب شحن', s.orders.length === 4 && s.orders.every(o => o.status === 'request'), s.orders.map(o => o.id + ':' + o.status));
+  check('store sees the request waiting for the admin', (await page.locator('#ol .oc').first().innerText()).includes('بانتظار قبول الإدارة'));
+  await logout();
+
+  // 2. admin: requests are counted and highlighted, nothing can be assigned yet
+  await login('admin', 'admin123');
+  await tab('الطلبات');
+  check('nav dot counts the four requests', (await page.locator('nav.nav .dot').first().innerText()) === '4', await page.locator('nav.nav .dot').allInnerTexts());
+  check('request chip shows 4', (await page.locator('.chp:has-text("طلب شحن")').innerText()).includes('4'));
+  check('bulk accept button shows the count', (await page.locator('button:has-text("قبول كل طلبات الشحن (4)")').count()) === 1);
+  check('a request card has no driver picker', (await page.locator('select[aria-label^="تعيين مندوب"]').count()) === 0);
+  check('admin sees a request accept button on the card', (await page.locator('#ol button:has-text("قبول الطلب")').count()) === 4);
+
+  // 3. search: by city, spelling-tolerant, and by the Ghadames city
+  await search('غدامس');
+  check('search غدامس shows only the Ghadames order', (await cards()) === 1 && (await page.locator('#ol .oc').first().innerText()).includes('عبد السلام'), await cards());
+  await search('مصراته');
+  check('search مصراته (ه) finds مصراتة', (await cards()) === 1 && (await page.locator('#ol .oc').first().innerText()).includes('مصراتي'), await cards());
+  await search('طرابلس');
+  check('search طرابلس shows only the Tripoli order', (await cards()) === 1 && (await page.locator('#ol .oc').first().innerText()).includes('علي الفيتوري'), await cards());
+  await search('0915550002');
+  check('search by phone still works', (await cards()) === 1, await cards());
+  await search('');
+  check('empty search shows all four', (await cards()) === 4, await cards());
+
+  // 4. bulk accept all four into the warehouse
+  await page.click('button:has-text("قبول كل طلبات الشحن (4)")'); await confirmAsk();
+  s = await st();
+  check('bulk accept moves all requests to المخزن (pending)', s.orders.every(o => o.status === 'pending') && s.orders.every(o => o.log.some(e => e.s === 'accepted')), s.orders.map(o => o.status));
+  check('no request left after bulk accept', (await page.locator('button:has-text("قبول كل طلبات الشحن")').count()) === 0);
+
+  // 5. assign: the warehouse order goes to a driver (مع المندوب)
+  await page.selectOption('select[aria-label="تعيين مندوب للطلب AF-1001"]', 'driver1'); await page.waitForTimeout(200);
+  await page.selectOption('select[aria-label="تعيين مندوب للطلب AF-1002"]', 'driver2'); await page.waitForTimeout(200);
+  await page.selectOption('select[aria-label="تعيين مندوب للطلب AF-1003"]', 'driver1'); await page.waitForTimeout(200);
+  s = await st();
+  check('assigned orders are مع المندوب (out)', ['AF-1001', 'AF-1002', 'AF-1003'].every(id => s.orders.find(o => o.id === id).status === 'out'), s.orders.map(o => o.id + ':' + o.status + ':' + o.driver));
+
+  // 6. admin delivers a driver's order from the orders list: filter by driver, press تم التسليم
+  await page.selectOption('select[aria-label="فلترة حسب المندوب"]', 'driver1'); await page.waitForTimeout(150);
+  check('driver filter shows only driver1 orders', (await cards()) === 2, await cards());
+  await page.click('article[data-oid="AF-1001"] button:has-text("تم التسليم")'); await confirmAsk();
+  s = await st();
+  check('admin delivers a driver order; logged as admin', (await byId('AF-1001')).status === 'delivered' && (await byId('AF-1001')).log.some(e => e.s === 'delivered' && e.by === 'admin'), (await byId('AF-1001')).status);
+  await page.click('article[data-oid="AF-1001"] .lnk'); await page.waitForSelector('.sheet .tl');
+  check('timeline says the admin delivered it', (await page.locator('.sheet .tl').innerText()).includes('تم التسليم (من الإدارة)'));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+
+  // 7. admin fails a driver's order from its sheet, with a reason
+  await page.click('article[data-oid="AF-1003"] .lnk'); await page.waitForSelector('.sheet');
+  await page.click('.sheet button:has-text("فشل التسليم")'); await page.waitForSelector('.sheet .chp');
+  await page.click('.sheet .chp:has-text("الزبون لا يرد")'); await page.click('.sheet #fy'); await page.waitForTimeout(200);
+  s = await st();
+  check('admin fails a driver order with its reason', (await byId('AF-1003')).status === 'failed' && (await byId('AF-1003')).reason === 'الزبون لا يرد', [(await byId('AF-1003')).status, (await byId('AF-1003')).reason]);
+  await page.selectOption('select[aria-label="فلترة حسب المندوب"]', ''); await page.waitForTimeout(120);
+  await logout();
+
+  // 8. the driver sees what was handed to them
+  await login('driver2', '1234');
+  check('driver2 tasks show the order assigned to them', (await page.locator('.tk').count()) === 1 && (await page.locator('.tk').first().innerText()).includes('مصراتي'), await page.locator('.tk').count());
+  await logout();
+
+  // 9. a request can be cancelled and restored to the requests
+  await login('store1', '1234');
+  await newOrder('تجريبي', '0919999999', 'طرابلس - تجربة', 'طرابلس');
+  await logout();
+  await login('admin', 'admin123');
+  await tab('الطلبات');
+  await page.click('article[data-oid="AF-1005"] .lnk'); await page.waitForSelector('.sheet');
+  await page.click('.sheet button:has-text("إلغاء الطلب")'); await page.waitForSelector('.sheet #cy');
+  await page.click('.sheet .chp:has-text("طلب مكرر")'); await page.click('.sheet #cy'); await page.waitForTimeout(200);
+  check('a rejected request is cancelled', (await byId('AF-1005')).status === 'cancelled');
+  await page.click('article[data-oid="AF-1005"] .lnk'); await page.waitForSelector('.sheet');
+  await page.click('.sheet button:has-text("إعادة الطلب")'); await confirmAsk();
+  check('restoring a rejected request returns it to طلب شحن', (await byId('AF-1005')).status === 'request', (await byId('AF-1005')).status);
+
+  check('no page errors', errors.length === 0, errors);
+  await browser.close();
+  console.log(errors.length ? '\nFAILURES: ' + errors.length : '\nREQUESTS PASSED');
+  process.exit(errors.length ? 1 : 0);
+})().catch(e => { console.error('CRASH', e); process.exit(1); });
