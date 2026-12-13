@@ -228,6 +228,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 .zc-f{display:flex;align-items:center;gap:8px}
 .zc-f input{max-width:110px}
 .zc .fee{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.zsel{display:grid;gap:12px;min-width:0;align-content:start}
 .urow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .urow:last-child{border-bottom:0}
 .av2{width:38px;height:38px;border-radius:50%;background:var(--surface-2);color:var(--ink);display:grid;place-items:center;font-weight:700;flex:none}
@@ -319,7 +320,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261130.1815';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261213.1955';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={pending:'قيد الانتظار',out:'في الطريق',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={pending:0,failed:1,atoffice:2,out:3,delivered:4,returned:5,cancelled:6};
@@ -383,8 +384,8 @@ function seed(){return{users:[
 {u:'store2',p:'1234',role:'store',name:'متجر الأناقة'},
 {u:'driver1',p:'1234',role:'driver',name:'أحمد'},
 {u:'driver2',p:'1234',role:'driver',name:'محمد'}],
-zones:[{id:'center',name:'وسط البلاد',fee:15,fixed:1},{id:'sub',name:'ضواحي طرابلس',fee:25,fixed:1},
-{id:'x1',name:'مصراتة',fee:45},{id:'x2',name:'الزاوية',fee:35}],
+zones:[{id:'center',name:'وسط البلاد',city:'طرابلس',fee:15},{id:'sub',name:'ضواحي طرابلس',city:'طرابلس',fee:25},
+{id:'x1',name:'مصراتة',city:'مصراتة',fee:45},{id:'x2',name:'الزاوية',city:'الزاوية',fee:35}],
 orders:[],next:1001,archive:[],period:ym(new Date()),closedFor:''}}
 function load(){try{var r=localStorage.getItem(K);if(r)return JSON.parse(r)}catch(e){}return seed()}
 function save(){if(CLOUD){cloudSave();return}try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('تعذّر حفظ البيانات في هذا الجهاز')}}
@@ -394,6 +395,19 @@ function un(u){var x=S.users.filter(function(a){return a.u==u})[0];return x?x.na
 function findO(id){return S.orders.filter(function(x){return x.id==id})[0]}
 function usr(u){return S.users.filter(function(a){return a.u==u})[0]}
 function znm(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?z.name:(o.zname||'—')}
+/* a zone belongs to a city; zones saved before the city field existed: the two Tripoli areas, else the zone is its own city */
+function zcity(z){return z.city||(z.id=='center'||z.id=='sub'?'طرابلس':z.name)}
+function cityList(){var o=[];S.zones.forEach(function(z){var c=zcity(z);if(o.indexOf(c)<0)o.push(c)});var t=o.indexOf('طرابلس');if(t>0){o.splice(t,1);o.unshift('طرابلس')}return o}
+function zonesIn(c){return S.zones.filter(function(z){return zcity(z)==c})}
+function areaOpts(c,sel){return zonesIn(c).map(function(z){return '<option value="'+esc(z.id)+'"'+(z.id==sel?' selected':'')+'>'+esc(z.name)+' — '+num(z.fee)+' د.ل</option>'}).join('')}
+/* two boxes: the city first; the area box appears only when the city has more than one zone (Tripoli: its areas). The area select keeps the id p, so its value is the zone id */
+function zoneSel(p,cur,hook){var z=S.zones.filter(function(q){return q.id==cur})[0]||S.zones[0]||{id:'',name:''},c=z.id?zcity(z):'';
+  return '<div class="zsel"><div class="f"><label for="'+p+'c">المدينة</label><select id="'+p+'c" data-p="'+p+'" onchange="zoneCity(this)">'+cityList().map(function(k){var zs=zonesIn(k);return '<option value="'+esc(k)+'"'+(k==c?' selected':'')+'>'+esc(k)+(zs.length==1?' — '+num(zs[0].fee)+' د.ل':'')+'</option>'}).join('')+'</select></div>'+
+  '<div class="f" id="'+p+'w"'+(zonesIn(c).length>1?'':' hidden')+'><label for="'+p+'">المنطقة</label><select id="'+p+'" data-h="'+(hook||'')+'" onchange="zoneHook(this)">'+areaOpts(c,z.id)+'</select></div></div>'}
+function zoneFill(p,c,sel){var a=document.getElementById(p),w=document.getElementById(p+'w'),n=zonesIn(c).length;a.innerHTML=areaOpts(c,sel);w.hidden=n<2}
+function zoneCity(el){var p=el.getAttribute('data-p');zoneFill(p,el.value,'');zoneHook(document.getElementById(p))}
+function zoneHook(el){var h=el.getAttribute('data-h');if(h&&window[h])window[h]()}
+function zoneSet(p,id){var z=S.zones.filter(function(q){return q.id==id})[0],ce=document.getElementById(p+'c');if(!z||!ce)return false;var c=zcity(z);ce.value=c;zoneFill(p,c,id);return true}
 function isDemo(){if(CLOUD)return false;var a=usr('admin');return !!a&&a.p=='admin123'}
 function okPhone(p){var n=String(p).replace(/\D/g,'').length;return n>=9&&n<=13}
 function r2(n){return Math.round(n*100)/100}
@@ -503,7 +517,7 @@ function adminOrderSheet(){var st=S.users.filter(function(a){return a.role=='sto
   '<div class="f"><label for="as">المتجر</label><select id="as">'+st.map(function(s){return '<option value="'+esc(s.u)+'">'+esc(s.name)+'</option>'}).join('')+'</select></div>'+
   '<div class="g2"><div class="f"><label for="ac">اسم الزبون</label><input id="ac" data-focus></div><div class="f"><label for="ap">رقم الهاتف</label><input id="ap" type="tel" dir="ltr" inputmode="tel"></div></div>'+
   '<div class="f"><label for="aa">العنوان بالتفصيل</label><textarea id="aa" rows="2"></textarea></div>'+
-  '<div class="g2"><div class="f"><label for="az">المنطقة</label><select id="az">'+S.zones.map(function(z){return '<option value="'+esc(z.id)+'">'+esc(z.name)+' — '+num(z.fee)+' د.ل</option>'}).join('')+'</select></div><div class="f"><label for="acc">المبلغ المطلوب تحصيله (د.ل)</label><input id="acc" type="number" min="0" value="0" inputmode="decimal"></div></div>'+
+  '<div class="g2">'+zoneSel('az','')+'<div class="f"><label for="acc">المبلغ المطلوب تحصيله (د.ل)</label><input id="acc" type="number" min="0" value="0" inputmode="decimal"></div></div>'+
   '<div class="f"><label for="am">رابط الموقع (اختياري)</label><input id="am" type="url" dir="ltr" placeholder="https://maps.google.com/..."></div>'+
   '<div class="f"><label for="ano">ملاحظات للمندوب (اختياري)</label><input id="ano"></div>'+
   '<button type="button" class="btn pri big block" onclick="adminAddOrder()">'+ic('plus',20)+'إنشاء الطلب</button>')}
@@ -514,7 +528,7 @@ function zfee(){var z=zn(document.getElementById('cz').value),c=+document.getEle
 function cust(v){var o=S.orders.filter(function(x){return x.store==U.u&&x.cust==v})[0];if(!o)return;
   var set=function(i,val){var e=document.getElementById(i);if(e&&!e.value.trim()&&val)e.value=val};
   set('cp',o.phone);set('ca',o.addr);set('cm',o.map);
-  var z=document.getElementById('cz');if(z&&S.zones.some(function(q){return q.id==o.zone})){z.value=o.zone;zfee()}}
+  if(zoneSet('cz',o.zone))zfee()}
 function assign(id,d){var o=findO(id);if(!o||o.status=='cancelled')return;o.driver=d;o.status=d?'out':'pending';o.reason='';lg(o,d?{s:'assigned',d:d}:{s:'unassigned'});
   save();closeSheet();HL=id;render();HL='';toast(d?'تم تعيين الطلب '+id+' إلى '+un(d):'أُعيد الطلب '+id+' إلى الانتظار')}
 function setSt(id,s){
@@ -575,7 +589,7 @@ function editOrder(id){var o=findO(id);if(!o||!canEdit(o))return;
   '<div class="f"><label for="e1">اسم الزبون</label><input id="e1" value="'+esc(o.cust)+'"></div>'+
   '<div class="f"><label for="e2">رقم الهاتف</label><input id="e2" type="tel" dir="ltr" inputmode="tel" value="'+esc(o.phone)+'"></div>'+
   '<div class="f"><label for="e3">العنوان بالتفصيل</label><textarea id="e3" rows="2">'+esc(o.addr)+'</textarea></div>'+
-  '<div class="g2"><div class="f"><label for="e4">المنطقة</label><select id="e4">'+S.zones.map(function(z){return '<option value="'+esc(z.id)+'"'+(z.id==o.zone?' selected':'')+'>'+esc(z.name)+' — '+num(z.fee)+' د.ل</option>'}).join('')+'</select></div>'+
+  '<div class="g2">'+zoneSel('e4',o.zone)+
   '<div class="f"><label for="e5">المبلغ المطلوب تحصيله (د.ل)</label><input id="e5" type="number" min="0" inputmode="decimal" value="'+(+o.cod||0)+'"></div></div>'+
   '<div class="f"><label for="e6">ملاحظات للمندوب (اختياري)</label><input id="e6" value="'+esc(o.note||'')+'"></div>'+
   '<button type="button" class="btn pri big block" data-id="'+esc(o.id)+'" onclick="saveEdit(this.dataset.id)">حفظ التعديل</button>')}
@@ -617,10 +631,10 @@ function restore(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileR
     ask('استرجاع هذه النسخة؟ تُستبدل كل البيانات الحالية. عدد الطلبات في النسخة: '+d.orders.length+'.',function(){d.archive=d.archive||[];d.next=d.next||1001;d.period=d.period||ym(new Date());S=d;save();out();toast('تم استرجاع النسخة، سجّل الدخول من جديد')},'danger','استرجاع')};
   r.readAsText(f);inp.value=''}
 function saveZone(id){var v=+document.getElementById('z'+id).value;if(!(v>0)){toast('أدخل سعراً صحيحاً');return}zn(id).fee=v;save();render();toast('تم حفظ السعر')}
-function addZone(){var n=document.getElementById('zn').value.trim(),v=+document.getElementById('zf').value;
-  if(!n||!(v>0)){toast('أدخل اسم المدينة وسعر التوصيل');return}
-  S.zones.push({id:'x'+Date.now(),name:n,fee:v});save();render();toast('تمت إضافة '+n)}
-function delZone(id){ask('حذف هذه المدينة؟ الطلبات القديمة لا تتأثر.',function(){S.zones=S.zones.filter(function(z){return z.id!=id});save();render()},'danger','حذف')}
+function addZone(){var n=document.getElementById('zn').value.trim(),c=document.getElementById('zcy').value.trim(),v=+document.getElementById('zf').value;
+  if(!n||!(v>0)){toast('أدخل الاسم وسعر التوصيل');return}
+  S.zones.push({id:'x'+Date.now(),name:n,city:c||n,fee:v});save();render();toast('تمت إضافة '+n)}
+function delZone(id){ask('حذف هذه المنطقة؟ الطلبات القديمة لا تتأثر.',function(){S.zones=S.zones.filter(function(z){return z.id!=id});save();render()},'danger','حذف')}
 function manualClose(){var n=S.orders.filter(function(o){return dDue(o)||sDue(o)}).length;
   ask('إغلاق الشهر وأرشفة الطلبات المنتهية الآن؟'+(n?' الطلبات غير المسوّاة ('+n+') تبقى مفتوحة حتى تسوية حسابها.':''),function(){
   if(!closeMonth(S.period)){toast(n?'سوِّ الحسابات أولاً، لا توجد طلبات مسوّاة للإغلاق':'لا توجد طلبات منتهية للإغلاق');return}
@@ -806,11 +820,11 @@ function vAdmin(){
     (isDemo()?sec('التجهيز للإطلاق','<p class="mu" style="margin-bottom:12px">التطبيق الآن في وضع التجربة بحسابات تجريبية كلمات مرورها معروفة. عند بدء التشغيل الفعلي تُحذف الطلبات والحسابات التجريبية وتختار كلمة مرور جديدة للمدير.</p><div class="row"><button type="button" class="btn pri" onclick="goLive()">بدء التشغيل الفعلي</button><button type="button" class="btn bad" onclick="resetAll()">إعادة ضبط التجربة</button></div>'):'')+
     (CLOUD&&!S.live?sec('بدء التشغيل الفعلي','<p class="mu" style="margin-bottom:12px">قبل أول يوم عمل امسح بيانات التجربة: تُحذف كل الطلبات والتسويات وتقارير الأرشيف، ويرجع ترقيم الطلبات إلى AF-1001. الحسابات والأسعار تبقى كما هي. هذا الخيار يظهر مرة واحدة فقط.</p><div class="row"><button type="button" class="btn pri" onclick="freshSheet()">مسح بيانات التجربة والبدء</button><button type="button" class="btn" onclick="keepData()">بياناتي حقيقية، أبقِها</button></div>'):'')}
   if(T=='zones'){
-    return pg('الأسعار','وسط البلاد وضواحي طرابلس ثابتتان. الباقي تحدده أنت')+
-    '<div class="zg">'+S.zones.map(function(z){
-      return '<article class="card zc"><div class="zc-h"><b>'+esc(z.name)+'</b>'+(z.fixed?'<span class="chip">ثابتة</span>':'')+'</div>'+
-      (z.fixed?'<div class="fee">'+fm(z.fee)+'</div>':'<div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div>')+'</article>'}).join('')+'</div>'+
-    '<section class="card"><h2 class="ct">إضافة مدينة خارجية</h2><div class="g2"><div class="f"><label for="zn">اسم المدينة</label><input id="zn"></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
+    return pg('الأسعار','حدّد سعر كل منطقة. مناطق طرابلس لها أسعارها، وكل مدينة خارجها بسعر واحد')+
+    cityList().map(function(k){
+      return '<h2 class="ct" style="margin:18px 0 10px">'+esc(k)+'</h2><div class="zg">'+zonesIn(k).map(function(z){
+        return '<article class="card zc"><div class="zc-h"><b>'+esc(z.name)+'</b></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
+    '<section class="card"><h2 class="ct">إضافة منطقة أو مدينة</h2><div class="g2"><div class="f"><label for="zn">الاسم</label><input id="zn" placeholder="مثال: جنزور أو طريق المطار"></div><div class="f"><label for="zcy">تابعة لمدينة (اختياري)</label><input id="zcy" list="zcl" placeholder="فارغ = مدينة مستقلة"><datalist id="zcl">'+cityList().map(function(k){return '<option value="'+esc(k)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
   return pg('الأرشيف','تقارير الأشهر المغلقة')+(S.archive.length?S.archive.map(function(a){
     return '<section class="card"><div class="oc-h"><h2 class="ct" style="margin:0">تقرير '+esc(pl(a.label))+'</h2><span class="mu">أُغلق '+esc(a.date)+'</span></div><div class="kv">'+
     [['الطلبات المنتهية',a.total],['تم التسليم',a.delivered],['ملغاة',a.cancelled||0],['المحصّل من الزبائن',fm(a.cod||0)],['رواجع',a.returned!=null?a.returned:(a.failed||0)],['رسوم التوصيل',fm(a.fees)],['عمولة المكتب',fm(a.comm)],['مستحقات المندوبين',fm(a.drv)]].map(function(k){return '<div><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join('')+'</div></section>'}).join(''):
@@ -825,7 +839,7 @@ function vStore(){
   '<form class="card" style="display:grid;gap:16px" onsubmit="event.preventDefault();addOrder()">'+
   '<div><h2 class="ct">بيانات الزبون</h2><div class="g2"><div class="f"><label for="cn">اسم الزبون</label><input id="cn" list="cl" autocomplete="off" oninput="cust(this.value)"><datalist id="cl">'+names.map(function(n){return '<option value="'+esc(n)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="cp">رقم الهاتف</label><input id="cp" type="tel" dir="ltr" inputmode="tel" autocomplete="off"></div></div></div>'+
   '<div><h2 class="ct">العنوان</h2><div style="display:grid;gap:12px"><div class="f"><label for="ca">العنوان بالتفصيل</label><textarea id="ca" rows="2"></textarea></div><div class="f"><label for="cm">رابط الموقع على الخريطة (اختياري)</label><input id="cm" type="url" dir="ltr" placeholder="https://maps.google.com/..."></div><div class="f"><label for="cno">ملاحظات للمندوب (اختياري)</label><input id="cno" placeholder="مثال: اتصل قبل الوصول"></div></div></div>'+
-  '<div><h2 class="ct">التوصيل والتحصيل</h2><div class="g2"><div class="f"><label for="cz">المنطقة</label><select id="cz" onchange="zfee()">'+S.zones.map(function(z){return '<option value="'+esc(z.id)+'">'+esc(z.name)+' — '+num(z.fee)+' د.ل</option>'}).join('')+'</select></div>'+
+  '<div><h2 class="ct">التوصيل والتحصيل</h2><div class="g2">'+zoneSel('cz',z0.id,'zfee')+
   '<div class="f"><label for="cc">المبلغ المطلوب تحصيله (د.ل)</label><input id="cc" type="number" min="0" value="0" inputmode="decimal" oninput="zfee()"></div></div></div>'+
   '<div class="sum" id="fp"><span>رسوم التوصيل <b>'+fm(z0.fee)+'</b></span><span>بدون تحصيل: تُحسب رسوم التوصيل على المتجر</span></div>'+
   '<button class="btn pri big block" type="submit">'+ic('plus',20)+'إنشاء الطلب</button></form>'}
