@@ -140,6 +140,32 @@ const FILE = 'file://' + process.argv[2];
   await page.click('.sheet button:has-text("إعادة الطلب")'); await confirmAsk();
   check('restoring a rejected request returns it to طلب شحن', (await byId('AF-1005')).status === 'request', (await byId('AF-1005')).status);
 
+  // 10. returned and cancelled parcels go back to the store
+  const cancelIt = async (id) => {
+    await page.click('article[data-oid="' + id + '"] .lnk'); await page.waitForSelector('.sheet');
+    await page.click('.sheet button:has-text("إلغاء الطلب")'); await page.waitForSelector('.sheet #cy');
+    await page.click('.sheet .chp:has-text("طلب مكرر")'); await page.click('.sheet #cy'); await page.waitForTimeout(200);
+  };
+  await cancelIt('AF-1004');
+  await cancelIt('AF-1005');
+  check('cancelled warehouse order waits to go back; a cancelled request does not', (await byId('AF-1004')).prev === 'pending' && (await byId('AF-1005')).prev === 'request');
+  check('admin card offers handover for the cancelled parcel only', (await page.locator('article[data-oid="AF-1004"] button:has-text("سُلّم للمتجر")').count()) === 1 && (await page.locator('article[data-oid="AF-1005"] button:has-text("سُلّم للمتجر")').count()) === 0);
+  check('chip counts parcels to hand back (failed return + cancelled parcel)', (await page.locator('.chp:has-text("للتسليم للمتجر")').innerText()).includes('2'), await page.locator('.chp:has-text("للتسليم للمتجر")').innerText());
+  await logout();
+  await login('store1', '1234');
+  await tab('طلباتي');
+  await page.click('article[data-oid="AF-1004"] button:has-text("تأكيد استلام الطرد")'); await confirmAsk();
+  check('store confirms it received the cancelled parcel', typeof (await byId('AF-1004')).back === 'number' && (await byId('AF-1004')).status === 'cancelled');
+  check('store card then says the parcel was received', (await page.locator('article[data-oid="AF-1004"]').innerText()).includes('تم استلام الطرد'));
+  await logout();
+  await login('admin', 'admin123');
+  await tab('الطلبات');
+  await page.click('button:has-text("تسليم الرواجع والملغاة (1)")'); await page.waitForSelector('.sheet');
+  await page.click('.sheet button:has-text("تم تسليم الكل")'); await confirmAsk();
+  check('bulk handover returns the failed parcel to the store', (await byId('AF-1003')).status === 'returned' && (await byId('AF-1003')).log.some(e => e.s === 'returned' && e.by === 'admin'), (await byId('AF-1003')).status);
+  check('nothing left to hand back', (await page.locator('button:has-text("تسليم الرواجع والملغاة")').count()) === 0);
+  await logout();
+
   check('no page errors', errors.length === 0, errors);
   await browser.close();
   console.log(errors.length ? '\nFAILURES: ' + errors.length : '\nREQUESTS PASSED');

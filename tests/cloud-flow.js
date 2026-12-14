@@ -177,6 +177,10 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await tab(page, 'الطلبات');
     await page.click('.oc[data-oid="AF-1004"] .lnk'); await page.waitForSelector('.sheet');
     await page.click('.sheet button:has-text("إلغاء الطلب")'); await page.click('.sheet .chp:has-text("طلب مكرر")'); await page.click('#cy'); await page.waitForTimeout(500);
+    // the cancelled parcel goes back to the store before the month can archive it
+    await page.click('.oc[data-oid="AF-1004"] button:has-text("سُلّم للمتجر")'); await page.click('.sheet #ay'); await page.waitForTimeout(500);
+    s = await F(page);
+    check('S6f2 cancelled parcel handover reaches Firestore', typeof s.docs['orders/AF-1004'].back === 'number', s.docs['orders/AF-1004'].back);
     await tab(page, 'المالية');
     await page.click('button:has-text("إغلاق الشهر الآن")'); await page.click('.sheet #ay'); await page.waitForTimeout(700);
     s = await F(page);
@@ -190,4 +194,5 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
   await browser.close();
   results.forEach(r => console.log(r));
   console.log(failures ? failures + ' FAILED' : 'ALL CLOUD CHECKS PASSED');
+  process.exit(failures ? 1 : 0);
 })().catch(e => { console.error('TEST CRASH', e); process.exit(1); });

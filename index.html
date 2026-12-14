@@ -326,7 +326,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261214.1730';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261214.1745';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -372,6 +372,10 @@ function logo(w){return '<svg class="logo" width="'+w+'" height="'+Math.round(w*
 function isRet(o){return o.status=='failed'||o.status=='atoffice'||o.status=='returned'}
 function isOpenRet(o){return o.status=='failed'||o.status=='atoffice'}
 function isCancel(o){return o.status=='cancelled'}
+/* a cancelled order whose parcel reached the company has to go back to the store (a request cancelled before acceptance never came in) */
+function needsBack(o){return o.status=='cancelled'&&!o.back&&o.prev!='request'}
+/* parcels still to hand back to their store: returns not yet handed over, and cancelled parcels */
+function backWait(o){return o.status=='failed'||o.status=='atoffice'||needsBack(o)}
 /* a settled order (cash paid to the driver or to the store) is frozen: no status change, cancel or delete until the settlement is undone */
 function settled(o){return !!(o.dp||o.sp)}
 function pkey(p){return String(p).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'')}
@@ -464,7 +468,7 @@ function msgFor(o){var s=o.status,b='مرحباً '+o.cust+'، ';
 
 /* ---- monthly closing ---- */
 function closeMonth(label){
-  var fin=S.orders.filter(function(o){return o.status=='returned'||o.status=='cancelled'||(o.status=='delivered'&&hasC(o)&&!dDue(o)&&!sDue(o))});
+  var fin=S.orders.filter(function(o){return o.status=='returned'||(o.status=='cancelled'&&!needsBack(o))||(o.status=='delivered'&&hasC(o)&&!dDue(o)&&!sDue(o))});
   if(!fin.length)return false;
   var dl=fin.filter(function(o){return o.status=='delivered'}),rt=fin.filter(function(o){return o.status=='returned'}),cn=fin.filter(isCancel),bz={};
   dl.forEach(function(o){var z=znm(o);bz[z]=(bz[z]||0)+1});
@@ -584,7 +588,7 @@ function pickCR(b){CR=CANCEL_REASONS[+b.dataset.i];[].forEach.call(document.quer
 function doCancel(id){var o=findO(id);if(!o||!CR||!canCancel(o))return;o.prev=o.status;o.status='cancelled';o.cr=CR;lg(o,{s:'cancelled',r:CR});save();closeSheet();HL=id;render();HL='';toast('أُلغي الطلب '+id)}
 function restoreOrder(id){var o=findO(id);if(!o||o.status!='cancelled')return;var s=o.driver?'out':(o.prev=='request'?'request':'pending');
   ask('إعادة الطلب '+id+' '+(s=='out'?'إلى المندوب '+un(o.driver)+' (مع المندوب)':s=='request'?'إلى طلبات الشحن':'إلى المخزن')+'؟',function(){
-    var x=findO(id);if(!x||x.status!='cancelled')return;x.status=s;x.cr='';x.prev='';lg(x,{s:'restored'});save();closeSheet();HL=id;render();HL='';toast('أُعيد الطلب '+id)},'pri','إعادة الطلب')}
+    var x=findO(id);if(!x||x.status!='cancelled')return;x.status=s;x.cr='';x.prev='';x.back=0;lg(x,{s:'restored'});save();closeSheet();HL=id;render();HL='';toast('أُعيد الطلب '+id)},'pri','إعادة الطلب')}
 /* undo a settlement: its orders go back to the open accounts. Refused when some of them were already archived with the month. */
 function unsettle(k){var x=(S.setl||[]).filter(function(r){return r.k==k})[0];if(!x||!U||U.role!='admin')return;
   var f=x.role=='driver'?'dp':'sp',hit=S.orders.filter(function(o){return o[f]==x.t});
@@ -600,10 +604,22 @@ function renameUser(u){var v=document.getElementById('rn').value.trim();if(!v){t
   usr(u).name=v;save();closeSheet();render();toast('تم حفظ الاسم')}
 function atOffice(id){var o0=findO(id);if(!o0)return;
   ask('تأكيد استلام الراجع '+id+' من المندوب '+un(o0.driver)+'؟',function(){var o=findO(id);if(!o||o.status!='failed')return;o.status='atoffice';lg(o,{s:'atoffice',d:o.driver});save();closeSheet();HL=id;render();HL='';toast('تم استلام الراجع '+id+' في المكتب')},'pri','تأكيد الاستلام')}
-function toStore(id){var o=findO(id);if(!o)return;var adm=U.role=='admin';
-  ask((adm?'تأكيد تسليم الراجع '+id+' إلى '+un(o.store)+'؟':'تأكيد استلام الراجع '+id+' من المكتب؟')+' الرواجع بدون رسوم ولا عمولة.',
-    function(){o=findO(id);if(!o||o.status!='atoffice')return;o.status='returned';lg(o,{s:'returned',by:U.u});save();closeSheet();HL=id;render();HL='';
-      toast('تم تسجيل الراجع '+id)},'pri',adm?'تم التسليم للمتجر':'تأكيد الاستلام')}
+function toStore(id){var o=findO(id);if(!o)return;var adm=U.role=='admin',cx=isCancel(o);
+  if(!(cx?needsBack(o):(o.status=='atoffice'||(adm&&o.status=='failed'))))return;
+  var what=cx?'الطرد الملغى ':'الراجع ';
+  ask((adm?'تأكيد تسليم '+what+id+' إلى '+un(o.store)+'؟':'تأكيد استلام '+what+id+' من الشركة؟')+(cx?'':' الرواجع بدون رسوم ولا عمولة.'),
+    function(){o=findO(id);if(!o)return;if(isCancel(o)){if(!needsBack(o))return;o.back=Date.now();lg(o,{s:'back',by:U.u})}
+      else{if(!(o.status=='atoffice'||(U.role=='admin'&&o.status=='failed')))return;o.status='returned';lg(o,{s:'returned',by:U.u})}
+      save();closeSheet();HL=id;render();HL='';toast(cx?'تم تسجيل تسليم الطرد '+id+' للمتجر':'تم تسجيل الراجع '+id)},'pri',adm?'تم التسليم للمتجر':'تأكيد الاستلام')}
+/* the admin hands back everything waiting for one store at once */
+function backSheet(){var by={};S.orders.filter(backWait).forEach(function(o){by[o.store]=(by[o.store]||0)+1});var ks=Object.keys(by);
+  if(!ks.length){toast('لا توجد رواجع أو طرود ملغاة بانتظار التسليم');return}
+  openSheet(shHead('تسليم الرواجع والملغاة للمتاجر')+'<p class="mu">يُسجَّل أن المتجر استلم كل رواجعه وطروده الملغاة، بما فيها الرواجع التي ما زالت مع المندوب.</p>'+
+    ks.map(function(k){return '<div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><b>'+esc(un(k))+' <span class="mu">('+by[k]+')</span></b><button type="button" class="btn sm pri" data-u="'+esc(k)+'" onclick="backAll(this.dataset.u)">'+ic('check',16)+'تم تسليم الكل</button></div>'}).join(''))}
+function backAll(st){var n=S.orders.filter(function(o){return o.store==st&&backWait(o)}).length;if(!n)return;
+  ask('تأكيد أن '+un(st)+' استلم '+n+' طرد (رواجع وملغاة)؟',function(){var c=0,t=Date.now();S.orders.forEach(function(o){if(o.store!=st||!backWait(o))return;
+    if(isCancel(o)){o.back=t;lg(o,{s:'back',by:U.u})}else{o.status='returned';lg(o,{s:'returned',by:U.u})}c++});
+    save();render();toast('تم تسجيل '+c+' طرد مستلم لـ'+un(st))},'pri','تأكيد التسليم')}
 function failSheet(id){FR='';
   openSheet(shHead('فشل تسليم '+esc(id))+'<div class="sub">اختر سبب الفشل</div><div class="chips2">'+REASONS.map(function(r,i){return '<button type="button" class="chp" data-i="'+i+'" onclick="pickR(this)">'+r+'</button>'}).join('')+'</div><p class="mu">تبقى الشحنة بحوزتك حتى تسلّمها للمكتب.</p><button type="button" class="btn danger big block" id="fy" data-id="'+esc(id)+'" onclick="doFail(this.dataset.id)" disabled>تسجيل الفشل</button>')}
 function pickR(b){FR=REASONS[+b.dataset.i];[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b)});document.getElementById('fy').disabled=false}
@@ -708,7 +724,7 @@ function chgPw(){var a=document.getElementById('pw0').value,b=document.getElemen
 function normAr(v){return String(v==null?'':v).toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function ocity(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?zcity(z):(o.zname||'')}
 var DF='';
-function match(o){var q=normAr(Q);if(U&&U.role=='admin'&&DF&&o.driver!=DF)return false;return (!F||(F=='ret'?isRet(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
+function match(o){var q=normAr(Q);if(U&&U.role=='admin'&&DF&&o.driver!=DF)return false;return (!F||(F=='ret'?isRet(o):F=='back'?backWait(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
 function drvFilter(){return '<select aria-label="فلترة حسب المندوب" onchange="DF=this.value;refList()"><option value="">كل المندوبين</option>'+S.users.filter(function(u){return u.role=='driver'}).map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>'}
 function refList(){var el=document.getElementById('ol');if(el)el.innerHTML=listHtml()}
 
@@ -717,7 +733,7 @@ function showOrder(id){
   var o=findO(id);if(!o)return;
   var adm=U.role=='admin',own=o.store==U.u,drivers=S.users.filter(function(u){return u.role=='driver'}),isR=isRet(o),open=isOpenRet(o),done=o.status=='delivered'||o.status=='returned';
   var steps=(o.log&&o.log.length)?o.log:[{s:'created',t:o.ts||0}];
-  var LG={created:['تم إنشاء الطلب',''],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت حصة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
+  var LG={created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت حصة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
   var tl='<ul class="tl">'+steps.map(function(e){var g=LG[e.s]||[e.s,''];
     var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(un(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?' (من الإدارة)':'')+(e.s=='status'?ST[e.to]:'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
     return '<li class="'+g[1]+'"><b>'+txt+'</b><span>'+(e.t?fmtT(e.t):esc(o.date||''))+'</span></li>'}).join('')+'</ul>';
@@ -732,7 +748,9 @@ function showOrder(id){
   var act='',b1='<button type="button" class="btn pri big block" data-id="'+esc(o.id)+'" onclick="';
   if(adm&&o.status=='request')act=b1+'accept(this.dataset.id)">'+ic('check',18)+'قبول الطلب وإدخاله المخزن</button>';
   else if(adm&&o.status=='out')act='<div class="row"><button type="button" class="btn ok" data-id="'+esc(o.id)+'" onclick="setSt(this.dataset.id,\'delivered\')">'+ic('check',18)+'تم التسليم</button><button type="button" class="btn bad" data-id="'+esc(o.id)+'" onclick="failSheet(this.dataset.id)">'+ic('x',18)+'فشل التسليم</button></div>';
-  else if(adm&&o.status=='failed')act=b1+'atOffice(this.dataset.id)">'+ic('check',18)+'استلام الراجع من المندوب</button>';
+  else if(adm&&o.status=='failed')act='<div class="row"><button type="button" class="btn pri" data-id="'+esc(o.id)+'" onclick="atOffice(this.dataset.id)">'+ic('check',18)+'استلام الراجع من المندوب</button><button type="button" class="btn" data-id="'+esc(o.id)+'" onclick="toStore(this.dataset.id)">'+ic('store',18)+'سُلّم للمتجر مباشرة</button></div>';
+  else if(adm&&needsBack(o))act=b1+'toStore(this.dataset.id)">'+ic('store',18)+'تسليم الطرد الملغى للمتجر</button>';
+  else if(!adm&&own&&needsBack(o))act=b1+'toStore(this.dataset.id)">'+ic('check',18)+'تأكيد استلام الطرد الملغى</button>';
   else if(adm&&o.status=='atoffice')act=b1+'toStore(this.dataset.id)">'+ic('check',18)+'تسليم الراجع للمتجر</button>';
   else if(!adm&&own&&o.status=='atoffice')act=b1+'toStore(this.dataset.id)">'+ic('check',18)+'تأكيد استلام الراجع</button>';
   return openSheet(
@@ -762,9 +780,9 @@ function tiles(a){return '<div class="tiles" style="--n:'+(a.length==4?2:Math.mi
 function sec(t,b){return '<section class="card"><h2 class="ct">'+t+'</h2>'+b+'</section>'}
 function tbl(head,rows,foot){return '<div class="tb"><table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>'+(foot?'<tfoot>'+foot+'</tfoot>':'')+'</table></div>'}
 function chips(base){
-  return '<div class="chips">'+['','request','pending','out','delivered','ret','cancelled'].map(function(k){
-    var n=k=='ret'?base.filter(isOpenRet).length:k?base.filter(function(o){return o.status==k}).length:base.length;
-    return '<button type="button" class="chp'+(F==k?' on':'')+((((k=='request'||k=='pending')&&U.role=='admin')||k=='ret')&&n?' hot':'')+'" data-k="'+k+'" onclick="setF(this.dataset.k)">'+(k=='ret'?'الرواجع':k?ST[k]:'الكل')+' <b>'+n+'</b></button>'}).join('')+'</div>'}
+  return '<div class="chips">'+['','request','pending','out','delivered','ret','back','cancelled'].map(function(k){
+    var n=k=='ret'?base.filter(isOpenRet).length:k=='back'?base.filter(backWait).length:k?base.filter(function(o){return o.status==k}).length:base.length;
+    return '<button type="button" class="chp'+(F==k?' on':'')+((((k=='request'||k=='pending')&&U.role=='admin')||k=='ret'||k=='back')&&n?' hot':'')+'" data-k="'+k+'" onclick="setF(this.dataset.k)">'+(k=='ret'?'الرواجع':k=='back'?'للتسليم للمتجر':k?ST[k]:'الكل')+' <b>'+n+'</b></button>'}).join('')+'</div>'}
 function search(){return '<div class="search">'+ic('search',18)+'<input id="q" type="search" placeholder="ابحث بالكود أو الزبون أو الهاتف أو المدينة" value="'+esc(Q)+'" oninput="Q=this.value;refList()" aria-label="بحث في الطلبات"></div>'}
 
 /* ---- order cards ---- */
@@ -775,13 +793,13 @@ function oc(o,m){
       drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!isOpenRet(o)&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>';
     var act=o.status=='request'?'<button type="button" class="btn sm pri"'+bid+' onclick="accept(this.dataset.id)">'+ic('check',16)+'قبول الطلب</button>':
             o.status=='out'?'<button type="button" class="btn sm ok"'+bid+' onclick="setSt(this.dataset.id,\'delivered\')">'+ic('check',16)+'تم التسليم</button><button type="button" class="btn sm bad"'+bid+' onclick="failSheet(this.dataset.id)">'+ic('x',15)+'فشل</button>':
-            o.status=='failed'?'<button type="button" class="btn sm pri"'+bid+' onclick="atOffice(this.dataset.id)">'+ic('check',16)+'استلمت الراجع</button>':
+            o.status=='failed'?'<button type="button" class="btn sm pri"'+bid+' onclick="atOffice(this.dataset.id)">'+ic('check',16)+'استلمت الراجع</button><button type="button" class="btn sm"'+bid+' onclick="toStore(this.dataset.id)">'+ic('store',15)+'سُلّم للمتجر</button>':
             o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'سُلّم للمتجر</button>':'';
-    var tail=o.status=='cancelled'?'<span class="mu st">'+ic('x',15)+'ملغى</span>':o.status=='delivered'?'<span class="mu st">'+ic('check',15)+'سلّمه '+esc(un(o.driver))+'</span>':
+    var tail=o.status=='cancelled'?(needsBack(o)?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('store',16)+'سُلّم للمتجر</button>':'<span class="mu st">'+ic('x',15)+(o.back?'ملغى، وسُلّم للمتجر':'ملغى')+'</span>'):o.status=='delivered'?'<span class="mu st">'+ic('check',15)+'سلّمه '+esc(un(o.driver))+'</span>':
              o.status=='returned'?'<span class="mu st">'+ic('check',15)+'أُرجع للمتجر</span>':sel+act;
     foot='<div class="oc-f"><span class="mu st">'+ic('store',15)+esc(un(o.store))+'</span>'+tail+'</div>';
   }else{
-    var tail2=o.status=='cancelled'?'<span class="mu st">'+ic('x',15)+'أُلغي الطلب</span>':o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'تأكيد استلام الراجع</button>':
+    var tail2=o.status=='cancelled'?(needsBack(o)?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'تأكيد استلام الطرد</button>':'<span class="mu st">'+ic('x',15)+(o.back?'أُلغي، وتم استلام الطرد':'أُلغي الطلب')+'</span>'):o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'تأكيد استلام الراجع</button>':
               o.status=='failed'?'<span class="mu st">'+ic('nav',15)+'الشحنة مع المندوب '+esc(un(o.driver))+'</span>':
               o.status=='returned'?'<span class="mu st">'+ic('check',15)+'تم الاستلام</span>':
               o.status=='request'?'<span class="mu st">'+ic('store',15)+'بانتظار قبول الإدارة</span>':(o.driver?'<span class="mu st">'+ic('nav',15)+'المندوب '+esc(un(o.driver))+'</span>':'<span class="mu">في المخزن، بانتظار مندوب</span>');
@@ -842,7 +860,7 @@ function vLogin(){return '<div class="lhero"><div class="in lh">'+logo(236)+'<h1
 '<button type="button" class="chp" data-u="driver1" data-p="1234" onclick="fill(this.dataset.u,this.dataset.p)">مندوب</button></div></div></div>')}
 
 function vAdmin(){
-  if(T=='orders'){var nr=S.orders.filter(function(o){return o.status=='request'}).length;return pg('الطلبات','تظهر أولاً طلبات الشحن الجديدة، ثم ما يحتاج تعيين مندوب أو متابعة راجع')+'<div class="row" style="margin:-4px 0 14px"><button type="button" class="btn pri" onclick="adminOrderSheet()">'+ic('plus',18)+'طلب جديد لمتجر</button>'+(nr?'<button type="button" class="btn ok" onclick="acceptAll()">'+ic('check',18)+'قبول كل طلبات الشحن ('+nr+')</button>':'')+'</div>'+'<div class="tools">'+chips(S.orders)+search()+drvFilter()+'</div><div id="ol">'+listHtml()+'</div>'}
+  if(T=='orders'){var nr=S.orders.filter(function(o){return o.status=='request'}).length,nb=S.orders.filter(backWait).length;return pg('الطلبات','تظهر أولاً طلبات الشحن الجديدة، ثم ما يحتاج تعيين مندوب أو متابعة راجع')+'<div class="row" style="margin:-4px 0 14px"><button type="button" class="btn pri" onclick="adminOrderSheet()">'+ic('plus',18)+'طلب جديد لمتجر</button>'+(nr?'<button type="button" class="btn ok" onclick="acceptAll()">'+ic('check',18)+'قبول كل طلبات الشحن ('+nr+')</button>':'')+(nb?'<button type="button" class="btn" onclick="backSheet()">'+ic('store',18)+'تسليم الرواجع والملغاة ('+nb+')</button>':'')+'</div>'+'<div class="tools">'+chips(S.orders)+search()+drvFilter()+'</div><div id="ol">'+listHtml()+'</div>'}
   if(T=='fin'){
     var dl=S.orders.filter(function(o){return o.status=='delivered'}),rt=S.orders.filter(function(o){return o.status=='returned'}),zr={},
         dr=S.users.filter(function(u){return u.role=='driver'}),st=S.users.filter(function(u){return u.role=='store'});
@@ -908,7 +926,7 @@ function vDriver(){
   heldHtml()+(l.length?l.map(tk).join(''):'<section class="card">'+empty('nav','لا توجد مهام الآن','تظهر هنا الطلبات التي يعيّنها لك المدير.')+'</section>')}
 
 function headH(){return '<header class="top"><div class="in"><div class="brand">'+logo(60)+'<span>عين الفرس</span></div><button type="button" class="me" aria-label="حسابي" onclick="showAccount()"><span class="me-t"><b>'+esc(U.name)+'</b><span>'+RL[U.role]+'</span></span><span class="av">'+esc(U.name.trim().charAt(0))+'</span>'+ic('down',16)+'</button></div></header>'}
-function navH(){var need=S.orders.filter(function(o){return o.status=='request'||o.status=='pending'||isOpenRet(o)}).length,pk=S.orders.filter(function(o){return o.store==U.u&&o.status=='atoffice'}).length;
+function navH(){var need=S.orders.filter(function(o){return o.status=='request'||o.status=='pending'||isOpenRet(o)||needsBack(o)}).length,pk=S.orders.filter(function(o){return o.store==U.u&&(o.status=='atoffice'||needsBack(o))}).length;
   return '<nav class="nav" aria-label="التنقل"><div class="in">'+TABS[U.role].map(function(t){
     return '<button type="button" class="'+(T==t[0]?'on':'')+'" data-t="'+t[0]+'" onclick="tab(this.dataset.t)"'+(T==t[0]?' aria-current="page"':'')+'><span class="ip">'+ic(t[2],22)+(U.role=='admin'&&t[0]=='orders'&&need?'<i class="dot">'+need+'</i>':'')+(U.role=='store'&&t[0]=='mine'&&pk?'<i class="dot">'+pk+'</i>':'')+'</span><span>'+t[1]+'</span></button>'}).join('')+'</div></nav>'}
 function render(){
