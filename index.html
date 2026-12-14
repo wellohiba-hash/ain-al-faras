@@ -230,6 +230,10 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 .zc-f input{max-width:110px}
 .zc .fee{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .zl{grid-template-columns:1fr;gap:8px}
+.amenu{display:flex;align-items:center;gap:14px;width:100%;margin-bottom:12px;text-align:start;font:inherit;color:inherit;cursor:pointer}
+.am-i{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:var(--accent-soft);color:var(--accent);flex:none}
+.am-t{display:grid;gap:2px;flex:1;min-width:0}
+.am-n{font-size:20px;font-variant-numeric:tabular-nums}
 .zr{display:flex;align-items:center;gap:10px;padding:12px 14px}
 .zr .zc-h{flex:1;min-width:0;overflow-wrap:anywhere}
 .zr .zc-f{flex:none}
@@ -326,7 +330,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261214.1800';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261214.1815';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -378,6 +382,8 @@ function needsBack(o){return o.status=='cancelled'&&!o.back&&o.prev!='request'}
 function backWait(o){return o.status=='failed'||o.status=='atoffice'||needsBack(o)}
 /* a return or cancelled parcel the store has received (or one that never came in): done, it moves to the admin's archive tab */
 function doneRet(o){return o.status=='returned'||(o.status=='cancelled'&&!needsBack(o))}
+/* finished orders live in the admin's archive tab: delivered ones, and returns or cancelled ones the store has */
+function archived(o){return o.status=='delivered'||doneRet(o)}
 /* a settled order (cash paid to the driver or to the store) is frozen: no status change, cancel or delete until the settlement is undone */
 function settled(o){return !!(o.dp||o.sp)}
 function pkey(p){return String(p).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'')}
@@ -524,7 +530,7 @@ function login(){var u=document.getElementById('lu').value.trim(),p=document.get
   U=x;autoClose();try{localStorage.setItem('af_u',x.u)}catch(e){}
   T=home(x.role);Q='';F='';ENTER=1;render();window.scrollTo(0,0)}
 function out(){closeSheet();if(CLOUD){try{localStorage.removeItem('af_t')}catch(e){}FA.signOut();return}U=null;try{localStorage.removeItem('af_u');localStorage.removeItem('af_t')}catch(e){}render()}
-function tab(t){T=t;Q='';F='';DF='';ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
+function tab(t){T=t;Q='';F='';DF='';AV='';ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
 function setF(k){F=k;render()}
 function addOrder(){var f=function(i){return document.getElementById(i).value.trim()};
   newOrder(U.u,{cust:f('cn'),phone:f('cp'),addr:f('ca'),map:f('cm'),note:f('cno'),zone:f('cz'),cod:f('cc')})}
@@ -725,8 +731,8 @@ function chgPw(){var a=document.getElementById('pw0').value,b=document.getElemen
 /* search ignores diacritics and the alef/ta-marbuta spelling differences; it matches the order's city and area too */
 function normAr(v){return String(v==null?'':v).toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function ocity(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?zcity(z):(o.zname||'')}
-var DF='';
-function match(o){var q=normAr(Q);if(U&&U.role=='admin'&&(doneRet(o)||(DF&&o.driver!=DF)))return false;return (!F||(F=='ret'?backWait(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
+var DF='',AV='';
+function match(o){var q=normAr(Q);if(U&&U.role=='admin'){if(T=='arch'?!(AV=='dl'?o.status=='delivered':doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false}return (!F||(F=='ret'?backWait(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
 function drvFilter(){return '<select aria-label="فلترة حسب المندوب" onchange="DF=this.value;refList()"><option value="">كل المندوبين</option>'+S.users.filter(function(u){return u.role=='driver'}).map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>'}
 function refList(){var el=document.getElementById('ol');if(el)el.innerHTML=listHtml()}
 
@@ -781,8 +787,8 @@ function hero(label,val,calc){return '<section class="hero"><div class="hlab">'+
 function tiles(a){return '<div class="tiles" style="--n:'+(a.length==4?2:Math.min(a.length,3))+'">'+a.map(function(k){return '<div class="tile"><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join('')+'</div>'}
 function sec(t,b){return '<section class="card"><h2 class="ct">'+t+'</h2>'+b+'</section>'}
 function tbl(head,rows,foot){return '<div class="tb"><table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>'+(foot?'<tfoot>'+foot+'</tfoot>':'')+'</table></div>'}
-function chips(base){var adm=U.role=='admin';if(adm)base=base.filter(function(o){return !doneRet(o)});
-  return '<div class="chips">'+['','request','pending','out','delivered','ret'].concat(adm?[]:['cancelled']).map(function(k){
+function chips(base){var adm=U.role=='admin';if(adm)base=base.filter(function(o){return !archived(o)});
+  return '<div class="chips">'+(adm?['','request','pending','out','ret']:['','request','pending','out','delivered','ret','cancelled']).map(function(k){
     var n=k=='ret'?base.filter(backWait).length:k?base.filter(function(o){return o.status==k}).length:base.length;
     return '<button type="button" class="chp'+(F==k?' on':'')+((((k=='request'||k=='pending')&&U.role=='admin')||k=='ret')&&n?' hot':'')+'" data-k="'+k+'" onclick="setF(this.dataset.k)">'+(k=='ret'?'الرواجع':k?ST[k]:'الكل')+' <b>'+n+'</b></button>'}).join('')+'</div>'}
 function search(){return '<div class="search">'+ic('search',18)+'<input id="q" type="search" placeholder="ابحث بالكود أو الزبون أو الهاتف أو المدينة" value="'+esc(Q)+'" oninput="Q=this.value;refList()" aria-label="بحث في الطلبات"></div>'}
@@ -814,7 +820,8 @@ function oc(o,m){
   '<div class="mini"><div><span>المنطقة</span><b>'+esc(znm(o))+'</b></div><div><span>التوصيل</span><b>'+fm(o.fee)+'</b></div><div><span>التحصيل</span><b>'+(o.cod>0?fm(o.cod):'بدون')+'</b></div></div>'+foot+'</article>'}
 function listHtml(){
   var base=U.role=='admin'?S.orders:S.orders.filter(function(o){return o.store==U.u}),list=base.filter(match);
-  if((U.role=='admin'&&!F)||F=='ret')list=list.slice().sort(function(a,b){return RK[a.status]-RK[b.status]});
+  if((U.role=='admin'&&!F&&T!='arch')||F=='ret')list=list.slice().sort(function(a,b){return RK[a.status]-RK[b.status]});
+  if(!list.length&&T=='arch')return empty('archive',Q?'لا توجد طلبات مطابقة':'لا توجد طلبيات هنا بعد',Q?'غيّر البحث لعرض نتائج أخرى.':'تظهر هنا الطلبيات المنتهية هذا الشهر.');
   if(!list.length){var any=Q||F;return empty('box',any?'لا توجد طلبات مطابقة':'لا توجد طلبات بعد',any?'غيّر البحث أو الحالة لعرض نتائج أخرى.':(U.role=='admin'?'تظهر هنا الطلبات لما تنشئها المتاجر.':'أنشئ أول طلب من تبويب «طلب جديد».'))}
   return '<div class="ol">'+list.map(function(o){return oc(o,U.role=='admin'?'admin':'store')}).join('')+'</div>'}
 
@@ -892,14 +899,19 @@ function vAdmin(){
       return '<h2 class="ct" style="margin:18px 0 10px">'+esc(g.h)+'</h2><div class="'+(g.one?'zg zl':'zg')+'">'+g.zs.map(function(z){
         return '<article class="card zc'+(g.one?' zr':'')+'"><div class="zc-h"><b>'+esc(z.name)+'</b></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
     '<section class="card"><h2 class="ct">إضافة منطقة أو مدينة</h2><div class="g2"><div class="f"><label for="zn">الاسم</label><input id="zn" placeholder="مثال: جنزور أو طريق المطار"></div><div class="f"><label for="zcy">تابعة لمدينة (اختياري)</label><input id="zcy" list="zcl" placeholder="فارغ = مدينة مستقلة"><datalist id="zcl">'+cityList().map(function(k){return '<option value="'+esc(k)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
-  var dr=S.orders.filter(doneRet).sort(function(a,b){return (b.ts||0)-(a.ts||0)});
-  return pg('الأرشيف','الرواجع والملغاة المستلمة، وتقارير الأشهر المغلقة')+
-    (dr.length?'<h2 class="ct" style="margin:4px 0 6px">رواجع وملغاة استلمها المتجر ('+dr.length+')</h2><p class="mu" style="margin:0 0 10px">تدخل تقرير الشهر عند إغلاقه.</p><div class="ol">'+dr.map(function(o){return oc(o,'admin')}).join('')+'</div>':'')+
-    (S.archive.length?S.archive.map(function(a){
+  var back='<button type="button" class="btn sm ghost" style="margin-bottom:6px;width:auto;display:inline-flex" onclick="openArch(\'\')"><span style="display:inline-flex;transform:scaleX(-1)">'+ic('chev',16)+'</span>رجوع للأرشيف</button>';
+  if(AV=='dl'||AV=='ret')return back+pg(AV=='dl'?'الطلبيات المسلّمة':'الرواجع والملغاة',AV=='dl'?'كل الطلبيات اللي تسلّمت للزبائن هذا الشهر':'الرواجع والطلبيات الملغية اللي رجعت للمتاجر هذا الشهر')+'<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>';
+  if(AV=='rep')return back+pg('تقارير الأشهر','تقرير كل شهر مغلق')+(S.archive.length?S.archive.map(function(a){
     return '<section class="card"><div class="oc-h"><h2 class="ct" style="margin:0">تقرير '+esc(pl(a.label))+'</h2><span class="mu">أُغلق '+esc(a.date)+'</span></div><div class="kv">'+
     [['الطلبات المنتهية',a.total],['تم التسليم',a.delivered],['ملغاة',a.cancelled||0],['المحصّل من الزبائن',fm(a.cod||0)],['رواجع',a.returned!=null?a.returned:(a.failed||0)],['رسوم التوصيل',fm(a.fees)],['عمولة المكتب',fm(a.comm)],['مستحقات المندوبين',fm(a.drv)]].map(function(k){return '<div><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join('')+'</div></section>'}).join(''):
-    '<section class="card">'+empty('archive','لا توجد تقارير بعد','يُنشأ التقرير تلقائياً عند إغلاق الشهر.')+'</section>')}
-
+    '<section class="card">'+empty('archive','لا توجد تقارير بعد','يُنشأ التقرير تلقائياً عند إغلاق الشهر.')+'</section>');
+  var nd=S.orders.filter(function(o){return o.status=='delivered'}),nu=nd.filter(function(o){return !hasC(o)}).length,nr=S.orders.filter(doneRet).length,
+      item=function(v,icn,t,n,sub){return '<button type="button" class="card amenu" onclick="openArch(\''+v+'\')"><span class="am-i">'+ic(icn,22)+'</span><span class="am-t"><b>'+t+'</b><span class="mu">'+sub+'</span></span><b class="am-n">'+n+'</b><span style="display:inline-flex;color:var(--ink-2)">'+ic('chev',18)+'</span></button>'};
+  return pg('الأرشيف','الطلبيات المنتهية هذا الشهر، وتقارير الأشهر المغلقة')+
+    item('dl','check','الطلبيات المسلّمة',nd.length,nu?'منها '+nu+' بدون عمولة محددة':'تم تسليمها للزبائن')+
+    item('ret','store','الرواجع والملغاة',nr,'رجعت للمتاجر')+
+    item('rep','archive','تقارير الأشهر',S.archive.length,'ملخص كل شهر مغلق')}
+function openArch(v){AV=v;Q='';render();window.scrollTo(0,0)}
 function vStore(){
   if(T=='fin')return pg('المالية','كشف '+pl(S.period))+finS();
   if(T=='mine'){var base=S.orders.filter(function(o){return o.store==U.u});return pg('طلباتي','اضغط على اسم الزبون لعرض مسار الطلب')+'<div class="tools">'+chips(base)+search()+'</div><div id="ol">'+listHtml()+'</div>'}

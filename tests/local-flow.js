@@ -24,6 +24,7 @@ const FILE = 'file://' + process.argv[2];
   };
   const confirmAsk = async () => { await page.click('.sheet #ay'); await page.waitForTimeout(150); };
   const tab = async (label) => { await page.click('nav.nav button:has-text("' + label + '")'); await page.waitForTimeout(120); };
+  const openDelivered = async () => { await tab('الأرشيف'); await page.click('.amenu:has-text("الطلبيات المسلّمة")'); await page.waitForTimeout(100); await page.click('.oc .lnk'); await page.waitForSelector('.sheet'); };
   const orders = async () => (await st()).orders;
 
   // 1. store creates an order
@@ -81,14 +82,14 @@ const FILE = 'file://' + process.argv[2];
   await confirmAsk();
   o = await orders();
   check('status correction -> delivered', o[0].status === 'delivered', o[0].status);
-  await page.click('.oc .lnk'); await page.waitForSelector('.sheet');
+  await openDelivered();
   await page.fill('#cmx', '5'); await page.click('.sheet button[onclick^="setComm"]'); await page.waitForTimeout(150);
   o = await orders();
   check('commission 5 -> driver gets 10 (fee 15)', o[0].comm === 5 && o[0].drv === 10, [o[0].comm, o[0].drv]);
   await page.waitForTimeout(2700);
 
   // 7. delivered+unsettled can still be cancelled; but a settled one cannot
-  await page.click('.oc .lnk'); await page.waitForSelector('.sheet');
+  await openDelivered();
   check('delivered unsettled: cancel allowed', await page.locator('.sheet button:has-text("إلغاء الطلب")').count() === 1);
   await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 
@@ -97,8 +98,8 @@ const FILE = 'file://' + process.argv[2];
   await page.click('button[data-u="driver1"]'); await confirmAsk();
   o = await orders();
   check('driver settled -> dp set', !!o[0].dp, o[0].dp);
-  await tab('الطلبات');
-  await page.click('.oc .lnk'); await page.waitForSelector('.sheet');
+  // the delivered order now lives in the archive tab
+  await openDelivered();
   check('settled order cannot be cancelled or status-changed', (await page.locator('.sheet button:has-text("إلغاء الطلب")').count()) === 0 && (await page.locator('#ss').count()) === 0);
   await page.keyboard.press('Escape'); await page.waitForTimeout(100);
   await page.waitForTimeout(2700);
@@ -165,7 +166,7 @@ const FILE = 'file://' + process.argv[2];
   const s2 = await st();
   check('archive records cancelled count', s2.archive.length === 1 && s2.archive[0].cancelled === 1 && s2.archive[0].total === 1, s2.archive.map(a => [a.cancelled, a.total]));
   check('cancelled orders left the open list', !s2.orders.some(x => x.status === 'cancelled'), s2.orders.map(x => x.id + ':' + x.status));
-  await tab('الأرشيف');
+  await tab('الأرشيف'); await page.click('.amenu:has-text("تقارير الأشهر")'); await page.waitForTimeout(100);
   check('archive view shows ملغاة', (await page.locator('.kv').first().innerText()).includes('ملغاة'));
 
   check('no page errors', errors.length === 0, errors);
