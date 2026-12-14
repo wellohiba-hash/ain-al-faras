@@ -82,7 +82,7 @@ const FILE = 'file://' + process.argv[2];
   o = await orders();
   check('status correction -> delivered', o[0].status === 'delivered', o[0].status);
   await page.click('.oc .lnk'); await page.waitForSelector('.sheet');
-  await page.fill('#cmx', '5'); await page.click('.sheet button:has-text("حفظ")'); await page.waitForTimeout(150);
+  await page.fill('#cmx', '5'); await page.click('.sheet button[onclick^="setComm"]'); await page.waitForTimeout(150);
   o = await orders();
   check('commission 5 -> driver gets 10 (fee 15)', o[0].comm === 5 && o[0].drv === 10, [o[0].comm, o[0].drv]);
   await page.waitForTimeout(2700);

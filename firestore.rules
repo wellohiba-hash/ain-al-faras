@@ -20,7 +20,9 @@ service cloud.firestore {
         && request.resource.data.ar == ''
         && request.resource.data.cod is number
         && request.resource.data.cod >= 0
-        && request.resource.data.fee == zoneFee();
+        // the fee is the zone price plus the admin's size surcharge (extra), which a store cannot set or change
+        && request.resource.data.fee == zoneFee() + request.resource.data.get('extra', 0)
+        && request.resource.data.get('extra', 0) == (resource == null ? 0 : resource.data.get('extra', 0));
     }
     // a store's new order is a shipping request (طلب شحن); only the admin accepts it into the warehouse
     function storeOrderOk() {

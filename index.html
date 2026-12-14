@@ -326,7 +326,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261214.1400';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261214.1730';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -626,9 +626,17 @@ function saveEdit(id){var o=findO(id);if(!o||!canEdit(o)){closeSheet();toast('ل
   var g=function(i){return document.getElementById(i).value.trim()},c=g('e1'),ph=g('e2'),a=g('e3');
   if(!c||!a||!okPhone(ph)){toast('تحقق من الاسم ورقم الهاتف والعنوان');return}
   var z=zn(g('e4')),zoneChanged=!!z.id&&z.id!=o.zone;o.cust=c;o.phone=ph;o.addr=a;
-  if(zoneChanged){o.zone=z.id;o.zname=z.name;o.fee=z.fee;o.comm=null;o.drv=null}
+  if(zoneChanged){o.zone=z.id;o.zname=z.name;o.fee=r2(z.fee+(+o.extra||0));o.comm=null;o.drv=null}
   o.cod=Math.max(0,+g('e5')||0);o.note=g('e6');lg(o,{s:'edited'});save();closeSheet();HL=id;render();HL='';
   toast(zoneChanged?'تم حفظ التعديل، وحدّد المدير حصة المكتب من جديد':'تم حفظ التعديل')}
+/* a large parcel costs more: the admin adds a surcharge on top of the zone price. The store pays it with the fee;
+   the increase goes to the office share, so the driver's share stays as it was (the admin can still change the split) */
+function setExtra(id){var o=findO(id);if(!o||!U||U.role!='admin'||settled(o)||isCancel(o)||isRet(o))return;var v=document.getElementById('exx').value.trim(),x=v===''?0:+v;
+  if(isNaN(x)||x<0){toast('أدخل مبلغ الزيادة بالدينار، أو 0 لإلغائها');return}
+  x=r2(x);var d=r2(x-(+o.extra||0));if(!d){closeSheet();return}
+  o.extra=x;o.fee=r2(o.fee+d);if(hasC(o))o.comm=r2(Math.max(0,o.comm+d)),o.drv=r2(o.fee-o.comm);
+  lg(o,{s:'extra',v:x});save();closeSheet();HL=id;render();HL='';
+  toast(x?'رسوم التوصيل صارت '+num(o.fee)+' د.ل (منها '+num(x)+' زيادة حجم)':'أُلغيت زيادة الحجم، رسوم التوصيل '+num(o.fee)+' د.ل')}
 function setComm(id){var o=findO(id);if(!o||!U||U.role!='admin')return;var v=document.getElementById('cmx').value.trim();
   if(v===''||isNaN(+v)||+v<0||+v>o.fee){toast('أدخل حصة المكتب بين 0 و'+num(o.fee)+' د.ل');return}
   o.comm=r2(+v);o.drv=r2(o.fee-o.comm);lg(o,{s:'comm'});save();closeSheet();HL=id;render();HL='';
@@ -649,8 +657,8 @@ function saveFile(name,txt,mime,okMsg,onOk){
   else plain()}
 /* Excel-ready CSV of the current period (UTF-8 with BOM so Arabic opens correctly) */
 function exportCsv(){var q=function(v){v=v==null?'':String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  var head=['الكود','تاريخ الإنشاء','المتجر','المندوب','المنطقة','الزبون','الهاتف','المحصّل','رسوم التوصيل','حصة المكتب','حصة المندوب','الحالة','تسوية المندوب','تسوية المتجر','السبب'];
-  var rows=S.orders.slice().sort(function(a,b){return (a.ts||0)-(b.ts||0)}).map(function(o){return [o.id,o.ts?dstr(o.ts):'',un(o.store),o.driver?un(o.driver):'',znm(o),o.cust,o.phone,o.cod||0,o.fee||0,
+  var head=['الكود','تاريخ الإنشاء','المتجر','المندوب','المنطقة','الزبون','الهاتف','المحصّل','رسوم التوصيل','منها زيادة الحجم','حصة المكتب','حصة المندوب','الحالة','تسوية المندوب','تسوية المتجر','السبب'];
+  var rows=S.orders.slice().sort(function(a,b){return (a.ts||0)-(b.ts||0)}).map(function(o){return [o.id,o.ts?dstr(o.ts):'',un(o.store),o.driver?un(o.driver):'',znm(o),o.cust,o.phone,o.cod||0,o.fee||0,+o.extra||0,
     hasC(o)?o.comm:'',hasC(o)?o.drv:'',ST[o.status]||o.status,o.dp?dstr(o.dp):'',o.sp?dstr(o.sp):'',o.cr||o.reason||'']});
   var txt='\uFEFF'+[head].concat(rows).map(function(r){return r.map(q).join(',')}).join('\r\n');
   saveFile('ain-al-faras-'+S.period+'.csv',txt,'text/csv;charset=utf-8','تم تنزيل الكشف',null)}
@@ -709,16 +717,17 @@ function showOrder(id){
   var o=findO(id);if(!o)return;
   var adm=U.role=='admin',own=o.store==U.u,drivers=S.users.filter(function(u){return u.role=='driver'}),isR=isRet(o),open=isOpenRet(o),done=o.status=='delivered'||o.status=='returned';
   var steps=(o.log&&o.log.length)?o.log:[{s:'created',t:o.ts||0}];
-  var LG={created:['تم إنشاء الطلب',''],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت حصة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
+  var LG={created:['تم إنشاء الطلب',''],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت حصة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
   var tl='<ul class="tl">'+steps.map(function(e){var g=LG[e.s]||[e.s,''];
-    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(un(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?' (من الإدارة)':'')+(e.s=='status'?ST[e.to]:'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
+    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(un(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?' (من الإدارة)':'')+(e.s=='status'?ST[e.to]:'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
     return '<li class="'+g[1]+'"><b>'+txt+'</b><span>'+(e.t?fmtT(e.t):esc(o.date||''))+'</span></li>'}).join('')+'</ul>';
   var rows;
   if(isR){rows=[['الرسوم','لا رسوم ولا عمولة على الراجع']]}
-  else{rows=[['التحصيل من الزبون',o.cod>0?fm(o.cod):'بدون تحصيل'],['رسوم التوصيل',fm(o.fee)]];
+  else{rows=[['التحصيل من الزبون',o.cod>0?fm(o.cod):'بدون تحصيل'],['رسوم التوصيل',fm(o.fee)]];if(+o.extra>0)rows.push(['منها زيادة بسبب الحجم',fm(o.extra)]);
     if(adm)rows.push(['حصة المكتب',hasC(o)?fm(o.comm):'عمولة غير محددة'],['حصة المندوب',hasC(o)?fm(o.drv):'عمولة غير محددة']);else rows.push(['الصافي للمتجر عند التسليم',fm(o.cod-o.fee)]);
     if(o.status=='delivered'){if(adm)rows.push(['تسوية المندوب',o.dp?fmtT(o.dp):'لم تتم بعد']);rows.push(['تسوية المتجر',o.sp?fmtT(o.sp):'لم تتم بعد'])}}
   if(isCancel(o))rows=[['المبالغ','الطلب ملغى، لا يدخل في أي حساب']];
+  var exForm=(adm&&!isR&&!isCancel(o)&&!settled(o)&&['request','pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="exx">زيادة على التوصيل بسبب الحجم (د.ل)</label><div class="zc-f"><input id="exx" type="number" min="0" step="0.5" inputmode="decimal" dir="ltr" placeholder="0" value="'+(+o.extra>0?o.extra:'')+'"><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setExtra(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">تُضاف على سعر المنطقة ويدفعها المتجر مع رسوم التوصيل، وتذهب الزيادة لحصة المكتب.</p></div>':'';
   var cmForm=(adm&&!isR&&['pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="cmx">حصة المكتب من رسوم التوصيل (د.ل)</label><div class="zc-f"><input id="cmx" type="number" min="0" max="'+o.fee+'" step="0.5" inputmode="decimal" dir="ltr" value="'+(hasC(o)?o.comm:'')+'" data-focus><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setComm(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">المندوب يأخذ الباقي من رسوم التوصيل. قبل تحديدها لا يُحسب الطلب في حساب المندوب.</p></div>':'';
   var act='',b1='<button type="button" class="btn pri big block" data-id="'+esc(o.id)+'" onclick="';
   if(adm&&o.status=='request')act=b1+'accept(this.dataset.id)">'+ic('check',18)+'قبول الطلب وإدخاله المخزن</button>';
@@ -735,7 +744,7 @@ function showOrder(id){
     (adm&&!done&&!isCancel(o)&&o.status!='request'?'<div class="f"><label for="sa">'+(isR?'إعادة الإرسال إلى':'المندوب')+'</label><select id="sa" data-id="'+esc(o.id)+'" onchange="assign(this.dataset.id,this.value)"><option value="">'+(isR?'اختر مندوباً':'بدون مندوب')+'</option>'+
       drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!open&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div>':'')+
     (adm&&!isCancel(o)&&!settled(o)&&o.status!='request'?statusSel(o):'')+
-    '<div><div class="sub">المبالغ</div><div class="dl">'+rows.map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'+cmForm+'</div>'+
+    '<div><div class="sub">المبالغ</div><div class="dl">'+rows.map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'+exForm+cmForm+'</div>'+
     '<div><div class="sub" style="margin-bottom:10px">مسار الطلب</div>'+tl+'</div>'+
     '<details class="acc"><summary>رسالة جاهزة للزبون</summary><div class="accb"><textarea id="msg" rows="3" readonly>'+esc(msgFor(o))+'</textarea><button type="button" class="btn block" onclick="copyTxt(document.getElementById(\'msg\').value,\'تم نسخ الرسالة\')">'+ic('copy',18)+'نسخ الرسالة</button></div></details>'+
     (adm&&canCancel(o)?'<button type="button" class="btn bad block" style="margin-bottom:10px" data-id="'+esc(o.id)+'" onclick="cancelSheet(this.dataset.id)">'+ic('x',18)+'إلغاء الطلب</button>':'')+

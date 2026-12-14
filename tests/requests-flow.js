@@ -104,6 +104,28 @@ const FILE = 'file://' + process.argv[2];
   check('driver2 tasks show the order assigned to them', (await page.locator('.tk').count()) === 1 && (await page.locator('.tk').first().innerText()).includes('مصراتي'), await page.locator('.tk').count());
   await logout();
 
+  // 8b. size surcharge: a large parcel (Zawiya, fee 20) costs more; the increase goes to the office share
+  await login('admin', 'admin123');
+  await tab('الطلبات');
+  const openSheet = async (id) => { await page.click('article[data-oid="' + id + '"] .lnk'); await page.waitForSelector('.sheet'); };
+  await openSheet('AF-1004');
+  await page.fill('#cmx', '5'); await page.click('.sheet button[onclick^="setComm"]'); await page.waitForTimeout(150);
+  await openSheet('AF-1004');
+  await page.fill('#exx', '10'); await page.click('.sheet button[onclick^="setExtra"]'); await page.waitForTimeout(150);
+  let big = await byId('AF-1004');
+  check('surcharge 10 raises the fee 20 -> 30, office 5 -> 15, driver stays 15', big.extra === 10 && big.fee === 30 && big.comm === 15 && big.drv === 15, [big.extra, big.fee, big.comm, big.drv]);
+  await openSheet('AF-1004');
+  check('sheet shows the surcharge row and timeline entry', (await page.locator('.sheet').innerText()).includes('منها زيادة بسبب الحجم') && (await page.locator('.sheet .tl').innerText()).includes('زيادة التوصيل بسبب الحجم'));
+  await page.click('.sheet button:has-text("تعديل")'); await page.waitForSelector('#e4c');
+  await page.selectOption('#e4c', 'مصراتة'); await page.click('.sheet button:has-text("حفظ التعديل")'); await page.waitForTimeout(150);
+  big = await byId('AF-1004');
+  check('zone change keeps the surcharge on top of the new price (45 + 10)', big.fee === 55 && big.extra === 10 && big.comm === null, [big.fee, big.extra, big.comm]);
+  await openSheet('AF-1004');
+  await page.fill('#exx', '0'); await page.click('.sheet button[onclick^="setExtra"]'); await page.waitForTimeout(150);
+  big = await byId('AF-1004');
+  check('surcharge 0 removes it (fee back to 45)', big.fee === 45 && big.extra === 0, [big.fee, big.extra]);
+  await logout();
+
   // 9. a request can be cancelled and restored to the requests
   await login('store1', '1234');
   await newOrder('تجريبي', '0919999999', 'طرابلس - تجربة', 'طرابلس');
