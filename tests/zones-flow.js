@@ -30,7 +30,8 @@ const FILE = 'file://' + process.argv[2];
 
   // 1. store form: the first box lists Tripoli first, then the other cities
   await login('store1', '1234');
-  check('store form: city box lists Tripoli first, then other cities', JSON.stringify(await optVals('#czc')) === JSON.stringify(['طرابلس', 'مصراتة', 'الزاوية']), await optVals('#czc'));
+  const cityVals = await optVals('#czc');
+  check('store form: city box lists Tripoli first, then Misrata, then the PDF towns', cityVals.length === 60 && cityVals[0] === 'طرابلس' && cityVals[1] === 'مصراتة' && cityVals.includes('الزاوية') && cityVals.includes('غدامس'), [cityVals.length, cityVals.slice(0, 4)]);
   check('store form: Tripoli selected, its two areas shown', !(await areaHidden('cz')) && JSON.stringify(await optVals('#cz')) === JSON.stringify(['center', 'sub']), [await areaHidden('cz'), await optVals('#cz')]);
   await page.selectOption('#czc', 'مصراتة');
   check('store form: a city outside Tripoli hides the area box', (await areaHidden('cz')) && (await page.inputValue('#cz')) === 'x1', await page.inputValue('#cz'));
@@ -95,7 +96,7 @@ const FILE = 'file://' + process.argv[2];
   await login('admin', 'admin123');
   await tab('الطلبات');
   await page.click('button:has-text("طلب جديد لمتجر")'); await page.waitForSelector('#ac');
-  check('admin new order: four city entries, Tripoli opens with its areas', (await optVals('#azc')).length === 4 && (await areaHidden('az')) === false && (await optVals('#az')).length === 3, [await optVals('#azc'), await optVals('#az')]);
+  check('admin new order: all cities listed, Tripoli opens with its areas', (await optVals('#azc')).length === 61 && (await areaHidden('az')) === false && (await optVals('#az')).length === 3, [(await optVals('#azc')).length, await optVals('#az')]);
   await page.selectOption('#azc', 'مصراتة');
   check('admin new order: Misrata hides the area box, zone x1', (await areaHidden('az')) === true && (await page.inputValue('#az')) === 'x1', await page.inputValue('#az'));
   await page.selectOption('#azc', 'الزاوية');
@@ -110,8 +111,36 @@ const FILE = 'file://' + process.argv[2];
   await page.click('.sheet button:has-text("حفظ التعديل")'); await page.waitForTimeout(200);
   s = await st();
   const moved = s.orders.find(o => o.id === misOrder.id);
-  check('admin edit: order moved to Zawiya, fee 35, commission reset', moved.zone === 'x2' && moved.fee === 35 && moved.comm === null, [moved.zone, moved.fee, moved.comm]);
+  check('admin edit: order moved to Zawiya at the PDF price 20, commission reset', moved.zone === 'x2' && moved.fee === 20 && moved.comm === null, [moved.zone, moved.fee, moved.comm]);
   await page.waitForTimeout(2700);
+
+  // 8. a zone list saved before the PDF prices gets the towns once; a town the admin deletes stays deleted
+  {
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar' });
+    const p2 = await ctx2.newPage();
+    const errs2 = [];
+    p2.on('pageerror', e => errs2.push('PAGEERROR ' + e.message));
+    await p2.goto(FILE);
+    await p2.evaluate(() => {
+      const old = seed();
+      old.zones = [old.zones[0], old.zones[1], { id: 'x2', name: 'الزاوية', city: 'الزاوية', fee: 35 }];
+      delete old.zv;
+      localStorage.setItem('af_v1', JSON.stringify(old));
+    });
+    await p2.reload(); await p2.waitForTimeout(150);
+    let t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
+    check('old zone list: PDF towns added, Zawiya at 20, version stamped', t.zv === 1 && t.zones.length > 50 && t.zones.find(z => z.id === 'x2').fee === 20, [t.zv, t.zones.length, t.zones.find(z => z.id === 'x2').fee]);
+    await p2.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('af_v1'));
+      d.zones = d.zones.filter(z => z.name !== 'هراوة');
+      localStorage.setItem('af_v1', JSON.stringify(d));
+    });
+    await p2.reload(); await p2.waitForTimeout(150);
+    t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
+    check('a deleted PDF town stays deleted after reload', !t.zones.some(z => z.name === 'هراوة'), t.zones.length);
+    check('old zone list: no page errors', errs2.length === 0, errs2);
+    await ctx2.close();
+  }
 
   check('no page errors', errors.length === 0, errors);
   await browser.close();

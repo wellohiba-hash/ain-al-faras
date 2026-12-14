@@ -75,6 +75,19 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await ctx.close();
   }
 
+  // S1b: an older zone list (no version) gets the PDF towns written once by the admin; Tripoli prices stay
+  {
+    const { ctx, page } = await newPage(browser, baseSeed({}));
+    await login(page, 'admin', 'secret123');
+    await page.waitForTimeout(400);
+    const s = await F(page);
+    const cfg = s.docs['meta/config'];
+    check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 1 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined && cfg.fees.center === 15, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2, cfg.fees.center]);
+    check('S1b config keeps the Tripoli zones', cfg && cfg.zones.some(z => z.id === 'center') && cfg.zones.some(z => z.id === 'sub'));
+    check('S1b no page errors', page.errs.length === 0, page.errs);
+    await ctx.close();
+  }
+
   // S2: admin profile missing -> repaired by the first admin
   {
     const { ctx, page } = await newPage(browser, baseSeed({ del: { 'users/admin': 1 } }));

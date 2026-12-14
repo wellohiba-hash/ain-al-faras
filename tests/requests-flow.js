@@ -35,13 +35,6 @@ const FILE = 'file://' + process.argv[2];
     await page.click('form.card button[type=submit]'); await page.waitForTimeout(250);
   };
 
-  // 0. admin adds a new city (Ghadames) with its price
-  await login('admin', 'admin123');
-  await tab('الأسعار');
-  await page.fill('#zn', 'غدامس'); await page.fill('#zf', '40');
-  await page.click('button:has-text("إضافة")'); await page.waitForTimeout(150);
-  await logout();
-
   // 1. store sends four shipping requests
   await login('store1', '1234');
   await newOrder('علي الفيتوري', '0912345678', 'طرابلس - حي الأندلس', 'طرابلس');
