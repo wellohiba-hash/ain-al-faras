@@ -145,7 +145,7 @@ const FILE = 'file://' + process.argv[2];
   await page.click('.sheet .chp:has-text("طلب مكرر")'); await page.click('.sheet #cy'); await page.waitForTimeout(200);
   check('a rejected request is cancelled', (await byId('AF-1005')).status === 'cancelled');
   check('a rejected request leaves the orders list (nothing to hand back)', (await page.locator('#ol article[data-oid="AF-1005"]').count()) === 0);
-  await tab('الأرشيف'); await page.click('.amenu:has-text("الرواجع والملغاة")'); await page.waitForTimeout(120);
+  await tab('الأرشيف'); await page.click('.amenu:has-text("الرواجع")'); await page.waitForTimeout(120);
   check('it shows in the archive returns list', (await page.locator('article[data-oid="AF-1005"]').count()) === 1);
   await page.click('article[data-oid="AF-1005"] .lnk'); await page.waitForSelector('.sheet');
   await page.click('.sheet button:has-text("إعادة الطلب")'); await confirmAsk();
@@ -177,7 +177,7 @@ const FILE = 'file://' + process.argv[2];
   check('bulk handover returns the failed parcel to the store', (await byId('AF-1003')).status === 'returned' && (await byId('AF-1003')).log.some(e => e.s === 'returned' && e.by === 'admin'), (await byId('AF-1003')).status);
   check('nothing left to hand back', (await page.locator('button:has-text("تسليم الرواجع للمتاجر")').count()) === 0);
   check('received return and cancelled parcel left the orders list', (await page.locator('#ol article[data-oid="AF-1003"]').count()) === 0 && (await page.locator('#ol article[data-oid="AF-1004"]').count()) === 0);
-  await tab('الأرشيف'); await page.click('.amenu:has-text("الرواجع والملغاة")'); await page.waitForTimeout(120);
+  await tab('الأرشيف'); await page.click('.amenu:has-text("الرواجع")'); await page.waitForTimeout(120);
   check('both are in the archive returns list', (await page.locator('article[data-oid="AF-1003"]').count()) === 1 && (await page.locator('article[data-oid="AF-1004"]').count()) === 1);
   await logout();
 
