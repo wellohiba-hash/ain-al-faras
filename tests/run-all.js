@@ -22,6 +22,8 @@ try {
   run('zones-flow.js', [localPath]);
   console.log('== shipping requests (accept, driver actions, search) ==');
   run('requests-flow.js', [localPath]);
+  console.log('== notifications and drivers report ==');
+  run('notify-flow.js', [localPath]);
   console.log('== cloud (offline Firebase stand-in) ==');
   run('cloud-flow.js', [path.join(root, 'index.html')]);
   console.log('\nALL SUITES PASSED');

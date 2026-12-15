@@ -44,7 +44,9 @@ const FILE = 'file://' + process.argv[2];
   let s = await st();
   check('store requests start as طلب شحن', s.orders.length === 4 && s.orders.every(o => o.status === 'request'), s.orders.map(o => o.id + ':' + o.status));
   await page.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
-  await page.click('button:has-text("طباعة بوالص القائمة")'); await page.waitForTimeout(150);
+  await page.click('button:has-text("طباعة البوالص")'); await page.waitForSelector('.sheet #pf');
+  check('print dialog asks for a from–to date, today by default', (await page.inputValue('.sheet #pf')) === (await page.inputValue('.sheet #pt')) && (await page.inputValue('.sheet #pf')).length === 10);
+  await page.click('.sheet button.pri:has-text("طباعة")'); await page.waitForTimeout(150);
   check('store prints a label for each open order in its list', (await page.locator('#prt .lbl').count()) === 4 && (await page.evaluate(() => window.__printed)) === 1, await page.locator('#prt .lbl').count());
   check('store sees the request waiting for the admin', (await page.locator('#ol .oc').first().innerText()).includes('بانتظار قبول الإدارة'));
   await logout();
@@ -102,9 +104,14 @@ const FILE = 'file://' + process.argv[2];
   await tab('الطلبات');
 
   await page.evaluate(() => { window.print = () => {}; });
-  await page.selectOption('select[aria-label="فلترة حسب المندوب"]', 'driver1'); await page.waitForTimeout(150);
-  await page.click('button:has-text("كشف المندوب")'); await page.waitForTimeout(150);
-  check('driver dispatch sheet lists the orders still with driver1', (await page.locator('#prt .dsh tbody tr').count()) === 1, await page.locator('#prt .dsh tbody tr').count());
+  await page.click('button:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
+  await page.selectOption('.sheet #pdr', 'driver1'); await page.click('.sheet button.pri:has-text("طباعة")'); await page.waitForTimeout(150);
+  check('driver sheet for today lists everything driver1 took (delivered + still out) with totals', (await page.locator('#prt .dsh tbody tr').count()) === 2 && (await page.locator('#prt .ds-tot').innerText()).includes('تم التسليم'), await page.locator('#prt .dsh tbody tr').count());
+  await page.click('button:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
+  await page.selectOption('.sheet #pdr', 'driver1'); await page.fill('.sheet #pf', '2020-01-01'); await page.fill('.sheet #pt', '2020-01-02');
+  await page.click('.sheet button.pri:has-text("طباعة")'); await page.waitForTimeout(150);
+  check('a date range with no orders prints nothing', (await page.locator('.sheet #pdr').count()) === 1);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
   // 7. admin fails a driver's order from its sheet, with a reason
   await page.click('article[data-oid="AF-1003"] .lnk'); await page.waitForSelector('.sheet');
   await page.click('.sheet button:has-text("فشل التسليم")'); await page.waitForSelector('.sheet .chp');

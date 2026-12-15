@@ -1,6 +1,6 @@
 /* Ain Al-Faras app shell cache: lets the installed app open with no connection.
    Data sync is handled by Firestore itself; this file never touches API calls. */
-const V = 'af-shell-3';
+const V = 'af-shell-4';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -55,5 +55,14 @@ self.addEventListener('fetch', e => {
     const net = fetch(r).then(resp => keep(r, resp));
     if (hit) { net.catch(() => {}); return hit; }
     return net;
+  }));
+});
+
+// Tapping a notification opens the app (or brings the open one to the front).
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) if ('focus' in c) return c.focus();
+    return self.clients.openWindow('./');
   }));
 });

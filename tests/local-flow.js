@@ -168,8 +168,11 @@ const FILE = 'file://' + process.argv[2];
   check('cancelled orders left the open list', !s2.orders.some(x => x.status === 'cancelled'), s2.orders.map(x => x.id + ':' + x.status));
   await tab('الأرشيف'); await page.click('.amenu:has-text("تقارير الأشهر")'); await page.waitForTimeout(100);
   check('archive view shows ملغاة', (await page.locator('.kv').first().innerText()).includes('ملغاة'));
+  const arc = (await st()).archive[0];
+  check('month report carries a per-driver summary (empty here: the only finished order had no driver)', arc.dp && typeof arc.dp === 'object' && Object.keys(arc.dp).length === 0, arc.dp);
 
   check('no page errors', errors.length === 0, errors);
   await browser.close();
   console.log(errors.length ? 'DONE WITH ERRORS' : 'ALL PASSED');
+  process.exit(errors.length ? 1 : 0);
 })().catch(e => { console.error('TEST CRASH', e); process.exit(1); });
