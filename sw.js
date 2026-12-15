@@ -1,6 +1,6 @@
 /* Ain Al-Faras app shell cache: lets the installed app open with no connection.
    Data sync is handled by Firestore itself; this file never touches API calls. */
-const V = 'af-shell-2';
+const V = 'af-shell-3';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -34,7 +34,8 @@ self.addEventListener('fetch', e => {
   if (!same && !lib && !font) return;
 
   // The page itself: newest copy from the network, saved copy when offline or the network is too slow.
-  if (same && (r.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('/index.html'))) {
+  const appPage = same && (u.pathname.endsWith('/') || u.pathname.endsWith('/index.html'));
+  if (appPage) {
     e.respondWith(new Promise(resolve => {
       let done = false;
       const saved = caches.match('./');

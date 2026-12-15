@@ -43,6 +43,9 @@ const FILE = 'file://' + process.argv[2];
   await newOrder('سالم الزاوي', '0915550002', 'الزاوية - شارع الجمهورية', 'الزاوية');
   let s = await st();
   check('store requests start as طلب شحن', s.orders.length === 4 && s.orders.every(o => o.status === 'request'), s.orders.map(o => o.id + ':' + o.status));
+  await page.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await page.click('button:has-text("طباعة بوالص القائمة")'); await page.waitForTimeout(150);
+  check('store prints a label for each open order in its list', (await page.locator('#prt .lbl').count()) === 4 && (await page.evaluate(() => window.__printed)) === 1, await page.locator('#prt .lbl').count());
   check('store sees the request waiting for the admin', (await page.locator('#ol .oc').first().innerText()).includes('بانتظار قبول الإدارة'));
   await logout();
 
@@ -98,6 +101,10 @@ const FILE = 'file://' + process.argv[2];
   check('back returns to the archive menu', (await page.locator('.amenu').count()) === 3);
   await tab('الطلبات');
 
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.selectOption('select[aria-label="فلترة حسب المندوب"]', 'driver1'); await page.waitForTimeout(150);
+  await page.click('button:has-text("كشف المندوب")'); await page.waitForTimeout(150);
+  check('driver dispatch sheet lists the orders still with driver1', (await page.locator('#prt .dsh tbody tr').count()) === 1, await page.locator('#prt .dsh tbody tr').count());
   // 7. admin fails a driver's order from its sheet, with a reason
   await page.click('article[data-oid="AF-1003"] .lnk'); await page.waitForSelector('.sheet');
   await page.click('.sheet button:has-text("فشل التسليم")'); await page.waitForSelector('.sheet .chp');
