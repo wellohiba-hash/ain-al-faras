@@ -24,6 +24,8 @@ try {
   run('requests-flow.js', [localPath]);
   console.log('== notifications and drivers report ==');
   run('notify-flow.js', [localPath]);
+  console.log('== phone numbers of stores and drivers ==');
+  run('phones-flow.js', [localPath]);
   console.log('== cloud (offline Firebase stand-in) ==');
   run('cloud-flow.js', [path.join(root, 'index.html')]);
   console.log('\nALL SUITES PASSED');

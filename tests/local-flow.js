@@ -155,7 +155,7 @@ const FILE = 'file://' + process.argv[2];
 
   // 12. rename a store
   await tab('المستخدمون');
-  await page.click('button[aria-label="تعديل اسم متجر النور"]');
+  await page.click('button[aria-label="تعديل بيانات متجر النور"]');
   await page.fill('#rn', 'متجر النور الجديد'); await page.click('.sheet button:has-text("حفظ")'); await page.waitForTimeout(150);
   check('user renamed', (await st()).users.some(u => u.name === 'متجر النور الجديد'));
   await page.waitForTimeout(2700);

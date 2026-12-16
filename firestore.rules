@@ -46,7 +46,9 @@ service cloud.firestore {
       allow read: if ok();
       allow create: if (firstAdmin(u) && request.resource.data.role == 'admin' && request.resource.data.uid == request.auth.uid) || isAdmin();
       // the first admin (admin.1) may repair its own profile when it is missing or points at an old sign-in; nobody else
-      allow update: if isAdmin() || (firstAdmin(u) && request.resource.data.role == 'admin' && request.resource.data.uid == request.auth.uid);
+      allow update: if isAdmin() || (firstAdmin(u) && request.resource.data.role == 'admin' && request.resource.data.uid == request.auth.uid)
+        // a store or driver may change only its own phone number (shown to customers)
+        || (ok() && u == me() && changed().hasOnly(['ph']) && request.resource.data.ph is string && request.resource.data.ph.size() >= 9 && request.resource.data.ph.size() <= 20);
       allow delete: if isAdmin();
     }
 

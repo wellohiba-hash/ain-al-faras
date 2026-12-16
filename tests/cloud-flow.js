@@ -11,8 +11,8 @@ function baseSeed(over) {
   const docs = {
     'logins/admin': { v: 1 }, 'logins/store1': { v: 1 }, 'logins/driver1': { v: 1 },
     'users/admin': { name: 'مدير النظام', role: 'admin', uid: 'uA' },
-    'users/store1': { name: 'متجر النور', role: 'store', uid: 'uS' },
-    'users/driver1': { name: 'أحمد', role: 'driver', uid: 'uD' },
+    'users/store1': { name: 'متجر النور', role: 'store', uid: 'uS', ph: '0911000001' },
+    'users/driver1': { name: 'أحمد', role: 'driver', uid: 'uD', ph: '0921000003' },
     'meta/config': { zones: [{ id: 'center', name: 'وسط البلاد', fee: 15, fixed: 1 }, { id: 'sub', name: 'ضواحي طرابلس', fee: 25, fixed: 1 }], fees: { center: 15, sub: 25 }, period, closedFor: '', bk: 0, live: 1 },
     'meta/counter': { next: 1003 },
     'orders/AF-1001': { id: 'AF-1001', store: 'store1', cust: 'علي الفيتوري', phone: '0912345678', addr: 'طرابلس - حي الأندلس', map: '', note: '', zone: 'center', zname: 'وسط البلاد', cod: 120, fee: 15, comm: null, drv: null, status: 'out', driver: 'driver1', ar: '', ts: now - 3e6, log: [{ s: 'created', t: now - 3e6 }, { s: 'assigned', d: 'driver1', t: now - 2e6 }] },
@@ -169,10 +169,11 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     check('S6e admin order gets next code and counter advances', newO && newO.store === 'store1' && s.docs['meta/counter'].next === 1004, [newO && newO.id, s.docs['meta/counter'].next]);
     // rename store1
     await tab(page, 'المستخدمون');
-    await page.click('button[aria-label="تعديل اسم متجر النور"]'); await page.fill('#rn', 'متجر النور الجديد'); await page.click('.sheet button:has-text("حفظ")');
+    await page.click('button[aria-label="تعديل بيانات متجر النور"]'); await page.fill('#rn', 'متجر النور الجديد'); await page.fill('#rph', '0911000007'); await page.click('.sheet button:has-text("حفظ")');
     await page.waitForTimeout(500);
     s = await F(page);
     check('S6f rename reaches users doc', s.docs['users/store1'].name === 'متجر النور الجديد', s.docs['users/store1'].name);
+    check('S6f phone edit reaches users doc', s.docs['users/store1'].ph === '0911000007', s.docs['users/store1'].ph);
     // cancel the pending AF-1004 and close the month
     await tab(page, 'الطلبات');
     await page.click('.oc[data-oid="AF-1004"] .lnk'); await page.waitForSelector('.sheet');
@@ -188,6 +189,20 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     check('S6g month close archives the cancelled order with its count', arch.length === 1 && arch[0].cancelled === 1, arch.map(a => [a.total, a.cancelled]));
     check('S6h archived order is stamped with the period', s.docs['orders/AF-1004'].ar === period, s.docs['orders/AF-1004'].ar);
     check('S6i no page errors', page.errs.length === 0, page.errs);
+    await ctx.close();
+  }
+
+  // S7: a driver whose profile has no phone adds it himself; only the ph field changes
+  {
+    const { ctx, page } = await newPage(browser, baseSeed({ docs: { 'users/driver1': { name: 'أحمد', role: 'driver', uid: 'uD' } } }));
+    await login(page, 'driver1', 'drv123');
+    check('S7a driver without a phone sees the required card', (await page.locator('.phreq').count()) === 1);
+    await page.fill('#myph0', '0921112223'); await page.click('.phreq button'); await page.waitForTimeout(600);
+    const s = await F(page);
+    const d = s.docs['users/driver1'];
+    check('S7b own phone reaches the users doc, nothing else changes', d.ph === '0921112223' && d.role === 'driver' && d.uid === 'uD' && d.name === 'أحمد', d);
+    check('S7c card goes away', (await page.locator('.phreq').count()) === 0);
+    check('S7d no page errors', page.errs.length === 0, page.errs);
     await ctx.close();
   }
 

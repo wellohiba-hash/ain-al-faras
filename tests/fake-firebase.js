@@ -24,8 +24,10 @@
     return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
   }
   function canRead() { return ok(); }
-  function canWrite(path, data) {
+  function canWrite(path, data, kind) {
     if (opts.oldRules) return isAdmin();
+    // a store or driver may change only its own phone number
+    if (kind === 'update' && ok() && path === 'users/' + me(cur().email) && data && Object.keys(data).join() === 'ph' && typeof data.ph === 'string' && data.ph.length >= 9 && data.ph.length <= 20) return true;
     if (path === 'logins/admin' && cur() && prefix(cur().email) === 'admin.1') return true;
     if (firstAdmin(path, data)) return true;
     return isAdmin();
@@ -72,7 +74,7 @@
   function commit(ops) {
     for (var i = 0; i < ops.length; i++) {
       var o = ops[i];
-      if (!canWrite(o.path, o.data)) return Promise.reject(denied());
+      if (!canWrite(o.path, o.data, o.kind)) return Promise.reject(denied());
       if (o.kind === 'update' && DBS[o.path] === undefined) return Promise.reject({ code: 'not-found', message: 'No document to update' });
     }
     ops.forEach(function (o) {

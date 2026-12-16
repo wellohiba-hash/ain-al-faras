@@ -141,6 +141,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 .note{font-size:13.5px;background:var(--surface-2);border-radius:10px;padding:8px 10px}
 .urow .amt{font-variant-numeric:tabular-nums;white-space:nowrap}
 .why{font-size:13px;font-weight:600;color:var(--warn-fg);background:var(--warn-bg);border-radius:10px;padding:6px 10px}
+.noph{color:var(--bad);font-weight:700;font-size:13px;white-space:nowrap}
+.phreq{border:1.5px solid var(--bad)}
+.phreq .ct{display:flex;align-items:center;gap:6px;color:var(--bad)}
+.ctc a{color:var(--accent);font-weight:700;text-decoration:none}
+.ctc span{color:var(--ink-2)}
 .chips2{display:flex;flex-wrap:wrap;gap:8px}
 .ret{border-color:var(--warn-fg)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -252,6 +257,8 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 .av2{width:38px;height:38px;border-radius:50%;background:var(--surface-2);color:var(--ink);display:grid;place-items:center;font-weight:700;flex:none}
 .ut{flex:1;min-width:0}
 .ut b{display:block}
+.ut>span{display:block}
+.ut>span.ltr{text-align:right}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
 .kv div{background:var(--surface-2);border-radius:12px;padding:10px 12px;display:grid}
 .kv span{font-size:12.5px;color:var(--ink-2)}
@@ -344,6 +351,8 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
   .lb-co span{font-size:11px}
   .lb-r,.lb-cod{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .lb-r span,.lb-to>span,.lb-cod span{font-size:11px}
+  .lb-r b:first-of-type{flex:1}
+  .lb-ph{font-size:15px;letter-spacing:.5px}
   .lb-to{display:grid;gap:2px;border:1.5px solid #000;border-radius:6px;padding:6px 8px}
   .lb-n{font-size:17px}
   .lb-p{font-size:20px;letter-spacing:1px}
@@ -373,7 +382,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261215.0800';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261216.1800';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -456,10 +465,10 @@ function pdfZones(){return PDFZ.map(function(a,i){return {id:a[2]||'p'+(i+1),nam
 function zonesUpgrade(){pdfZones().forEach(function(p){var z=S.zones.filter(function(q){return q.id==p.id})[0]||S.zones.filter(function(q){return q.name==p.name})[0];if(z){z.fee=p.fee;z.city=p.city}else S.zones.push(p)});S.zv=ZV}
 function seed(){return{users:[
 {u:'admin',p:'admin123',role:'admin',name:'مدير النظام'},
-{u:'store1',p:'1234',role:'store',name:'متجر النور'},
-{u:'store2',p:'1234',role:'store',name:'متجر الأناقة'},
-{u:'driver1',p:'1234',role:'driver',name:'أحمد'},
-{u:'driver2',p:'1234',role:'driver',name:'محمد'}],
+{u:'store1',p:'1234',role:'store',name:'متجر النور',ph:'0911000001'},
+{u:'store2',p:'1234',role:'store',name:'متجر الأناقة',ph:'0921000002'},
+{u:'driver1',p:'1234',role:'driver',name:'أحمد',ph:'0911000003'},
+{u:'driver2',p:'1234',role:'driver',name:'محمد',ph:'0921000004'}],
 zones:[{id:'center',name:'وسط البلاد',city:'طرابلس',fee:15},{id:'sub',name:'ضواحي طرابلس',city:'طرابلس',fee:25},
 {id:'x1',name:'مصراتة',city:'مصراتة',fee:45}].concat(pdfZones()),
 orders:[],next:1001,archive:[],period:ym(new Date()),closedFor:'',zv:ZV}}
@@ -468,6 +477,11 @@ function save(){if(CLOUD){cloudSave();return}try{localStorage.setItem(K,JSON.str
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function zn(id){return S.zones.filter(function(z){return z.id==id})[0]||{name:'—',fee:0}}
 function un(u){var x=S.users.filter(function(a){return a.u==u})[0];return x?x.name:'—'}
+/* phone numbers of stores and drivers: required, shown to the customer on the label and in the ready messages */
+function uph(u){var x=S.users.filter(function(a){return a.u==u})[0];return x&&x.ph?String(x.ph):''}
+function noPh(){return !!U&&U.role!='admin'&&!uph(U.u)}
+function phOk(v){return okPhone(v)&&/^[+\d\s-]+$/.test(v)}
+function telA(p){return p?'<a class="ltr" href="tel:'+esc(dg(p))+'">'+esc(p)+'</a>':'<span class="mu">بدون رقم</span>'}
 function findO(id){return S.orders.filter(function(x){return x.id==id})[0]}
 function usr(u){return S.users.filter(function(a){return a.u==u})[0]}
 function znm(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?z.name:(o.zname||'—')}
@@ -510,12 +524,13 @@ function dg(p){return String(p).replace(/[^\d+]/g,'')}
 function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:''}
 function mapUrl(o){return safeUrl(o.map)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.addr+' '+znm(o))}
 function wa(o){var n=String(o.phone).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'');return 'https://wa.me/218'+n+'?text='+encodeURIComponent(msgFor(o))}
-function msgFor(o){var s=o.status,b='مرحباً '+o.cust+'، ';
-  if(s=='cancelled')return b+'تم إلغاء طلبك رقم '+o.id+'. للاستفسار يرجى التواصل مع '+un(o.store)+'.';
-  if(s=='out')return b+'طلبك رقم '+o.id+' من '+un(o.store)+' في الطريق إليك مع المندوب '+un(o.driver)+'.';
-  if(s=='delivered')return b+'تم تسليم طلبك رقم '+o.id+'. شكراً لتعاملك معنا.';
-  if(s=='failed'||s=='atoffice'||s=='returned')return b+'تعذّر تسليم طلبك رقم '+o.id+'، سنتواصل معك لإعادة المحاولة.';
-  return b+'تم استلام طلبك رقم '+o.id+' من '+un(o.store)+' وسيصلك قريباً مع عين الفرس.'}
+function msgFor(o){var s=o.status,b='مرحباً '+o.cust+'، ',sp=uph(o.store),dp=o.driver?uph(o.driver):'',
+    st=sp?'\nرقم المتجر: '+sp:'',dr=dp?'\nرقم المندوب: '+dp:'';
+  if(s=='cancelled')return b+'تم إلغاء طلبك رقم '+o.id+'. للاستفسار يرجى التواصل مع '+un(o.store)+'.'+st;
+  if(s=='out')return b+'طلبك رقم '+o.id+' من '+un(o.store)+' في الطريق إليك مع المندوب '+un(o.driver)+'.'+dr+st;
+  if(s=='delivered')return b+'تم تسليم طلبك رقم '+o.id+'. شكراً لتعاملك معنا.'+st;
+  if(s=='failed'||s=='atoffice'||s=='returned')return b+'تعذّر تسليم طلبك رقم '+o.id+'، سنتواصل معك لإعادة المحاولة.'+(s=='failed'?dr:'')+st;
+  return b+'تم استلام طلبك رقم '+o.id+' من '+un(o.store)+' وسيصلك قريباً مع عين الفرس.'+st}
 
 /* ---- monthly closing ---- */
 function closeMonth(label){
@@ -580,6 +595,7 @@ function addOrder(){var f=function(i){return document.getElementById(i).value.tr
   newOrder(U.u,{cust:f('cn'),phone:f('cp'),addr:f('ca'),map:f('cm'),note:f('cno'),zone:f('cz'),cod:f('cc')})}
 /* every new order goes through here: a store creates its own, the admin creates one for a store */
 function newOrder(store,v){
+  if(!uph(store)){toast(U.role=='store'?'أضف رقم هاتف المتجر أولاً، يظهر للزبون على البوليصة':'المتجر '+un(store)+' بدون رقم هاتف. أضفه من المستخدمين أولاً');return}
   if(!v.cust||!v.phone||!v.addr){toast('يرجى تعبئة اسم الزبون والهاتف والعنوان');return}
   if(!okPhone(v.phone)){toast('رقم الهاتف غير صحيح');return}
   var z=zn(v.zone);if(!z.id){toast('اختر المنطقة');return}
@@ -594,7 +610,7 @@ function placed(id){if(U.role=='store'){T='mine';Q='';F='';ENTER=1}closeSheet();
 function adminOrderSheet(){var st=S.users.filter(function(a){return a.role=='store'});
   if(!st.length){toast('أضف متجراً أولاً من تبويب المستخدمون');return}
   openSheet(shHead('طلب جديد لمتجر')+
-  '<div class="f"><label for="as">المتجر</label><select id="as">'+st.map(function(s){return '<option value="'+esc(s.u)+'">'+esc(s.name)+'</option>'}).join('')+'</select></div>'+
+  '<div class="f"><label for="as">المتجر</label><select id="as">'+st.map(function(s){return '<option value="'+esc(s.u)+'">'+esc(s.name)+(s.ph?'':' (بدون رقم)')+'</option>'}).join('')+'</select></div>'+
   '<div class="g2"><div class="f"><label for="ac">اسم الزبون</label><input id="ac" data-focus></div><div class="f"><label for="ap">رقم الهاتف</label><input id="ap" type="tel" dir="ltr" inputmode="tel"></div></div>'+
   '<div class="f"><label for="aa">العنوان بالتفصيل</label><textarea id="aa" rows="2"></textarea></div>'+
   '<div class="g2">'+zoneSel('az','')+'<div class="f"><label for="acc">المبلغ المطلوب تحصيله (د.ل)</label><input id="acc" type="number" min="0" value="0" inputmode="decimal"></div></div>'+
@@ -609,7 +625,8 @@ function cust(v){var o=S.orders.filter(function(x){return x.store==U.u&&x.cust==
   var set=function(i,val){var e=document.getElementById(i);if(e&&!e.value.trim()&&val)e.value=val};
   set('cp',o.phone);set('ca',o.addr);set('cm',o.map);
   if(zoneSet('cz',o.zone))zfee()}
-function assign(id,d){var o=findO(id);if(!o||o.status=='cancelled')return;if(o.status=='request'){toast('اقبل طلب الشحن أولاً ثم أدخله المخزن');render();return}o.driver=d;o.status=d?'out':'pending';o.reason='';lg(o,d?{s:'assigned',d:d}:{s:'unassigned'});
+function assign(id,d){var o=findO(id);if(!o||o.status=='cancelled')return;if(o.status=='request'){toast('اقبل طلب الشحن أولاً ثم أدخله المخزن');render();return}
+  if(d&&!uph(d)){toast('المندوب '+un(d)+' بدون رقم هاتف. أضفه من المستخدمين أولاً');closeSheet();showOrder(id);return}o.driver=d;o.status=d?'out':'pending';o.reason='';lg(o,d?{s:'assigned',d:d}:{s:'unassigned'});
   save();closeSheet();HL=id;render();HL='';toast(d?'تم تعيين الطلب '+id+' إلى '+un(d):'أُعيد الطلب '+id+' إلى الانتظار')}
 /* the admin accepts a store's shipping request: it moves into the warehouse, and only from there can it go to a driver */
 function accept(id){var o=findO(id);if(!o||!U||U.role!='admin'||o.status!='request'){toast('هذا الطلب ليس طلب شحن جديداً');return}
@@ -650,10 +667,21 @@ function unsettle(k){var x=(S.setl||[]).filter(function(r){return r.k==k})[0];if
     S.setl=S.setl.filter(function(r){return r.k!=k});if(CLOUD)PEND.push({t:'del',p:'setl/'+k});
     save();closeSheet();render();toast('تم التراجع عن التسوية')},'danger','التراجع')}
 function renameSheet(u){var a=usr(u);if(!a||!U||U.role!='admin')return;
-  openSheet(shHead('تعديل الاسم')+'<div class="f"><label for="rn">الاسم الظاهر في التطبيق</label><input id="rn" value="'+esc(a.name)+'" data-focus></div><button type="button" class="btn pri big block" data-u="'+esc(u)+'" onclick="renameUser(this.dataset.u)">حفظ</button>')}
-function renameUser(u){var v=document.getElementById('rn').value.trim();if(!v){toast('اكتب الاسم');return}
-  if(CLOUD){DB.doc('users/'+u).update({name:v}).then(function(){closeSheet();toast('تم حفظ الاسم')},function(e){toast('تعذّر الحفظ: '+fbErr(e))});return}
-  usr(u).name=v;save();closeSheet();render();toast('تم حفظ الاسم')}
+  openSheet(shHead('تعديل البيانات')+'<div class="f"><label for="rn">الاسم الظاهر في التطبيق</label><input id="rn" value="'+esc(a.name)+'" data-focus></div>'+
+    (a.role=='admin'?'':'<div class="f"><label for="rph">رقم الهاتف (إجباري، يظهر للزبون)</label><input id="rph" type="tel" dir="ltr" inputmode="tel" value="'+esc(a.ph||'')+'" placeholder="09xxxxxxxx"></div>')+
+    '<button type="button" class="btn pri big block" data-u="'+esc(u)+'" onclick="renameUser(this.dataset.u)">حفظ</button>')}
+function renameUser(u){var a=usr(u),v=document.getElementById('rn').value.trim(),pe=document.getElementById('rph'),ph=pe?pe.value.trim():'';if(!a)return;if(!v){toast('اكتب الاسم');return}
+  if(pe&&!phOk(ph)){toast(ph?'رقم الهاتف غير صحيح':'رقم الهاتف إجباري');return}
+  var d={name:v};if(pe)d.ph=ph;
+  if(CLOUD){DB.doc('users/'+u).update(d).then(function(){closeSheet();toast('تم حفظ البيانات')},function(e){toast('تعذّر الحفظ: '+fbErr(e))});return}
+  a.name=v;if(pe)a.ph=ph;save();closeSheet();render();toast('تم حفظ البيانات')}
+/* a store or driver sets its own phone (account sheet, or the required card when it is missing) */
+function saveMyPh(id){var el=document.getElementById(id),v=el?el.value.trim():'';if(!phOk(v)){toast(v?'رقم الهاتف غير صحيح':'اكتب رقم هاتفك');return}
+  if(CLOUD){DB.doc('users/'+U.u).update({ph:v}).then(function(){U.ph=v;closeSheet();render();toast('تم حفظ رقم الهاتف')},function(e){toast('تعذّر الحفظ: '+fbErr(e))});return}
+  usr(U.u).ph=v;U.ph=v;save();closeSheet();render();toast('تم حفظ رقم الهاتف')}
+function phCard(){if(!noPh())return '';
+  return '<section class="card phreq"><h2 class="ct">'+ic('phone',18)+' رقم هاتفك مطلوب</h2><p class="mu" style="margin:4px 0 10px">'+(U.role=='store'?'رقم المتجر يظهر للزبون على البوليصة وفي الرسائل. لازم تضيفه قبل ما تسجّل طلبات جديدة.':'رقمك يظهر للزبون على البوليصة وفي الرسائل باش يتواصل معاك. لازم تضيفه قبل ما تتعيّنلك طلبات.')+'</p>'+
+    '<div class="zc-f"><input id="myph0" type="tel" dir="ltr" inputmode="tel" placeholder="09xxxxxxxx" aria-label="رقم هاتفك"><button type="button" class="btn sm pri" onclick="saveMyPh(\'myph0\')">حفظ</button></div></section>'}
 function atOffice(id){var o0=findO(id);if(!o0)return;
   ask('تأكيد استلام الراجع '+id+' من المندوب '+un(o0.driver)+'؟',function(){var o=findO(id);if(!o||o.status!='failed')return;o.status='atoffice';lg(o,{s:'atoffice',d:o.driver});save();closeSheet();HL=id;render();HL='';toast('تم استلام الراجع '+id+' في المكتب')},'pri','تأكيد الاستلام')}
 function toStore(id){var o=findO(id);if(!o)return;var adm=U.role=='admin',cx=isCancel(o);
@@ -746,12 +774,13 @@ function manualClose(){var n=S.orders.filter(function(o){return dDue(o)||sDue(o)
   S.closedFor=S.period;save();render();toast('تم إغلاق الشهر وأرشفة التقرير')},'pri','إغلاق الشهر')}
 function resetAll(){ask('إعادة ضبط بيانات التجربة؟ ستُحذف كل الطلبات.',function(){S=seed();save();out()},'danger','إعادة الضبط')}
 function addUser(){var g=function(i){return document.getElementById(i).value.trim()},u=g('uu').toLowerCase(),mn=CLOUD?6:4;
-  if(!g('un')||!u||!g('up')){toast('يرجى تعبئة كل الحقول');return}
+  if(!g('un')||!u||!g('up')||!g('uf')){toast('يرجى تعبئة كل الحقول، رقم الهاتف إجباري');return}
+  if(!phOk(g('uf'))){toast('رقم الهاتف غير صحيح');return}
   if(!/^[a-z0-9_-]{3,20}$/.test(u)){toast('اسم المستخدم: 3 أحرف إنجليزية أو أرقام على الأقل، بدون مسافات أو نقاط');return}
   if(g('up').length<mn){toast('كلمة المرور '+mn+' أحرف على الأقل');return}
   if(S.users.some(function(a){return a.u.toLowerCase()==u})){toast('اسم المستخدم موجود مسبقاً');return}
-  if(CLOUD){userCloud(u,g('up'),{name:g('un'),role:g('ur')},'تمت إضافة الحساب');return}
-  S.users.push({u:u,p:g('up'),role:g('ur'),name:g('un')});save();render();toast('تمت إضافة الحساب')}
+  if(CLOUD){userCloud(u,g('up'),{name:g('un'),role:g('ur'),ph:g('uf')},'تمت إضافة الحساب');return}
+  S.users.push({u:u,p:g('up'),role:g('ur'),name:g('un'),ph:g('uf')});save();render();toast('تمت إضافة الحساب')}
 function delUser(u){if(S.orders.some(function(o){return o.store==u||o.driver==u})){toast('لا يمكن حذف حساب له طلبات مفتوحة. غيّر كلمة مروره لإيقافه.');return}
   ask('حذف هذا الحساب؟ لن يستطيع صاحبه الدخول بعدها.',function(){
     if(CLOUD){DB.doc('users/'+u).delete().then(function(){render();toast('تم حذف الحساب')},function(e){toast('تعذّر الحذف: '+fbErr(e))});return}
@@ -763,6 +792,7 @@ function setPw(u){var v=document.getElementById('np').value.trim(),mn=CLOUD?6:4;
   S.users.filter(function(x){return x.u==u})[0].p=v;save();closeSheet();toast('تم تغيير كلمة المرور')}
 function showAccount(){
   openSheet(shHead('حسابي')+'<div class="urow"><span class="av2">'+esc(U.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(U.name)+'</b><span class="mu ltr">@'+esc(U.u)+'</span></div><span class="chip">'+RL[U.role]+'</span></div>'+
+  (U.role!='admin'?'<div class="f"><label for="myph">رقم هاتفي (يظهر للزبون)</label><div class="zc-f"><input id="myph" type="tel" dir="ltr" inputmode="tel" value="'+esc(uph(U.u))+'" placeholder="09xxxxxxxx"><button type="button" class="btn sm pri" onclick="saveMyPh(\'myph\')">حفظ</button></div></div>':'')+
   '<details class="acc"><summary>تغيير كلمة المرور</summary><div class="accb"><div class="f"><label for="pw0">كلمة المرور الحالية</label><input id="pw0" type="password" dir="ltr" autocomplete="current-password"></div><div class="f"><label for="pw1">كلمة المرور الجديدة</label><input id="pw1" type="password" dir="ltr" autocomplete="new-password"></div><button type="button" class="btn pri block" onclick="chgPw()">حفظ كلمة المرور</button></div></details>'+
   (U.role!='admin'?'<div class="urow"><span class="am-i">'+ic('bell',18)+'</span><div class="ut"><b>الإشعارات</b><span class="mu">'+(nState()=='granted'?'مفعّلة':nState()=='denied'?'مقفولة من إعدادات الهاتف':nState()=='na'?'غير مدعومة على هذا الجهاز':'غير مفعّلة')+'</span></div>'+(nState()=='default'?'<button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button>':'')+'</div>':'')+
   '<button type="button" class="btn bad big block" onclick="out()">'+ic('logout',20)+'تسجيل الخروج</button>')}
@@ -803,7 +833,8 @@ function doPrint(kind){var r=rng(document.getElementById('pf').value,document.ge
 function canPrint(o){return PRINTABLE.indexOf(o.status)>=0}
 function lblHtml(o){var c=ocity(o),a=znm(o),place=esc(c)+(a&&a!=c?' — '+esc(a):'');
   return '<section class="lbl"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div class="lb-co"><b dir="ltr">'+esc(o.id)+'</b><span>'+dstr(o.ts)+'</span></div></div>'+
-    '<div class="lb-r"><span>من</span><b>'+esc(un(o.store))+'</b></div>'+
+    '<div class="lb-r"><span>من</span><b>'+esc(un(o.store))+'</b>'+(uph(o.store)?'<b class="lb-ph" dir="ltr">'+esc(uph(o.store))+'</b>':'')+'</div>'+
+    (o.driver?'<div class="lb-r"><span>المندوب</span><b>'+esc(un(o.driver))+'</b>'+(uph(o.driver)?'<b class="lb-ph" dir="ltr">'+esc(uph(o.driver))+'</b>':'')+'</div>':'')+
     '<div class="lb-to"><span>إلى</span><b class="lb-n">'+esc(o.cust)+'</b><b class="lb-p" dir="ltr">'+esc(o.phone)+'</b><b>'+place+'</b><div>'+esc(o.addr||'')+'</div></div>'+
     '<div class="lb-cod"><span>المطلوب من الزبون</span><b>'+(o.cod>0?fm(o.cod):'بدون تحصيل')+'</b></div>'+
     (o.note?'<div class="lb-note">ملاحظة: '+esc(o.note)+'</div>':'')+
@@ -816,7 +847,7 @@ function printDriver(d,r){var l=S.orders.filter(function(o){var t=asgT(o);return
   if(!l.length){toast('لا توجد طلبات لهذا المندوب في هذه الفترة');return}closeSheet();
   var dl=l.filter(function(o){return o.status=='delivered'}),ot=l.filter(function(o){return o.status=='out'}),rt=l.filter(function(o){return ['failed','atoffice','returned'].indexOf(o.status)>=0}),
       sm=function(x){return x.reduce(function(a,o){return a+(+o.cod||0)},0)};
-  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف المندوب: '+esc(un(d))+'</h2><span>من '+dmy(r.f)+' إلى '+dmy(r.t)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
+  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>من '+dmy(r.f)+' إلى '+dmy(r.t)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
     '<table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>الهاتف</th><th>المدينة</th><th>التحصيل</th><th>الحالة</th></tr></thead><tbody>'+
     l.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td dir="ltr">'+esc(o.phone)+'</td><td>'+esc(ocity(o))+'</td><td>'+(o.cod>0?num(o.cod):'—')+'</td><td>'+ST[o.status]+'</td></tr>'}).join('')+
     '</tbody></table>'+
@@ -875,10 +906,11 @@ function showOrder(id){
     '<div class="sh"><h2 class="ct"><span class="code">'+esc(o.id)+'</span>'+badge(o.status)+'</h2><button type="button" class="btn icon sm ghost" aria-label="إغلاق" onclick="closeSheet()">'+ic('x',18)+'</button></div>'+
     '<div><div class="tk-n">'+esc(o.cust)+'</div><div class="mu" style="margin-top:2px">'+esc(o.addr)+'</div><div class="row" style="margin-top:8px"><span class="chip">'+ic('pin',14)+esc(znm(o))+'</span><span class="chip ltr">'+esc(o.phone)+'</span></div></div>'+
     (o.note?'<div class="note">ملاحظة: '+esc(o.note)+'</div>':'')+
+    '<div class="dl ctc"><div><span>المتجر: '+esc(un(o.store))+'</span><b>'+telA(uph(o.store))+'</b></div>'+(o.driver&&!open?'<div><span>المندوب: '+esc(un(o.driver))+'</span><b>'+telA(uph(o.driver))+'</b></div>':'')+'</div>'+
     '<div class="acts"><a class="btn" href="tel:'+esc(dg(o.phone))+'">'+ic('phone',18)+'اتصال</a><a class="btn" target="_blank" rel="noopener" href="'+esc(wa(o))+'">'+ic('chat',18)+'واتساب</a><a class="btn" target="_blank" rel="noopener" href="'+esc(mapUrl(o))+'">'+ic('pin',18)+'الخريطة</a></div>'+
     (isR&&o.reason?'<div class="why">سبب الإرجاع: '+esc(o.reason)+'</div>':'')+act+(canPrint(o)?'<button type="button" class="btn block" style="margin-top:10px" data-id="'+esc(o.id)+'" onclick="printLabel(this.dataset.id)">'+ic('print',18)+'طباعة البوليصة</button>':'')+
     (adm&&!done&&!isCancel(o)&&o.status!='request'?'<div class="f"><label for="sa">'+(isR?'إعادة الإرسال إلى':'المندوب')+'</label><select id="sa" data-id="'+esc(o.id)+'" onchange="assign(this.dataset.id,this.value)"><option value="">'+(isR?'اختر مندوباً':'بدون مندوب')+'</option>'+
-      drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!open&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div>':'')+
+      drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!open&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+(d.ph?'':' (بدون رقم)')+'</option>'}).join('')+'</select></div>':'')+
     (adm&&!isCancel(o)&&!settled(o)&&o.status!='request'?statusSel(o):'')+
     '<div><div class="sub">المبالغ</div><div class="dl">'+rows.map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'+exForm+cmForm+'</div>'+
     '<div><div class="sub" style="margin-bottom:10px">مسار الطلب</div>'+tl+'</div>'+
@@ -1014,10 +1046,10 @@ function vAdmin(){
     if(!PF)perfHtml();
     return pg('المستخدمون','المتاجر والمندوبون الذين يمكنهم الدخول')+
     sec(ic('chart',18)+' أداء المندوبين',rangeHtml('rf',PF,PT,'setPerf()')+'<p class="mu" style="margin:6px 0 4px">يحسب من طلبات الشهر الحالي (منذ آخر إغلاق شهر). التقارير الشهرية في الأرشيف فيها ملخص كل مندوب.</p><div id="perf">'+perfHtml()+'</div>')+
-    sec('الحسابات',S.users.map(function(a){return '<div class="urow"><span class="av2">'+esc(a.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(a.name)+'</b><span class="mu ltr">@'+esc(a.u)+'</span></div><span class="chip">'+RL[a.role]+'</span>'+'<button type="button" class="btn icon sm ghost" aria-label="تعديل اسم '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="renameSheet(this.dataset.id)">'+ic('edit',18)+'</button>'+
+    sec('الحسابات',S.users.map(function(a){return '<div class="urow"><span class="av2">'+esc(a.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(a.name)+'</b><span class="mu ltr">@'+esc(a.u)+'</span>'+(a.role=='admin'?'':a.ph?'<span class="mu ltr">'+esc(a.ph)+'</span>':'<span class="noph">بدون رقم هاتف</span>')+'</div><span class="chip">'+RL[a.role]+'</span>'+'<button type="button" class="btn icon sm ghost" aria-label="تعديل بيانات '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="renameSheet(this.dataset.id)">'+ic('edit',18)+'</button>'+
       (a.role=='admin'?'':'<button type="button" class="btn icon sm ghost" aria-label="تغيير كلمة مرور '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="showPw(this.dataset.id)">'+ic('key',18)+'</button><button type="button" class="btn icon sm ghost" aria-label="حذف '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="delUser(this.dataset.id)">'+ic('trash',18)+'</button>')+'</div>'}).join(''))+
     '<section class="card"><h2 class="ct">إضافة حساب</h2><div class="g2"><div class="f"><label for="un">الاسم</label><input id="un"></div><div class="f"><label for="ur">الدور</label><select id="ur"><option value="store">متجر</option><option value="driver">مندوب</option></select></div>'+
-    '<div class="f"><label for="uu">اسم المستخدم</label><input id="uu" dir="ltr" autocomplete="off" autocapitalize="none"></div><div class="f"><label for="up">كلمة المرور</label><input id="up" dir="ltr" autocomplete="off"></div></div>'+
+    '<div class="f"><label for="uu">اسم المستخدم</label><input id="uu" dir="ltr" autocomplete="off" autocapitalize="none"></div><div class="f"><label for="up">كلمة المرور</label><input id="up" dir="ltr" autocomplete="off"></div><div class="f"><label for="uf">رقم الهاتف (إجباري، يظهر للزبون)</label><input id="uf" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="09xxxxxxxx"></div></div>'+
     '<button type="button" class="btn pri block" style="margin-top:14px" onclick="addUser()">'+ic('plus',18)+'إضافة</button></section>'+
     sec('النسخ الاحتياطي','<p class="mu" style="margin-bottom:12px">'+(CLOUD?'البيانات محفوظة في قاعدة البيانات السحابية وتتزامن بين كل الأجهزة. يمكنك تنزيل نسخة للاحتفاظ بها عندك.':'البيانات محفوظة في هذا الجهاز فقط. نزّل نسخة احتياطية بانتظام واحفظها في مكان آمن.')+' آخر نسخة: '+(S.bk?fmtT(S.bk):'لم تُؤخذ بعد')+'.</p><div class="row"><button type="button" class="btn" onclick="backup()">'+ic('archive',18)+'تنزيل نسخة</button>'+(CLOUD?'':'<button type="button" class="btn" onclick="document.getElementById(\'bf\').click()">استرجاع نسخة</button><input id="bf" type="file" accept="application/json,.json" hidden onchange="restore(this)">')+'</div>')+
     (isDemo()?sec('التجهيز للإطلاق','<p class="mu" style="margin-bottom:12px">التطبيق الآن في وضع التجربة بحسابات تجريبية كلمات مرورها معروفة. عند بدء التشغيل الفعلي تُحذف الطلبات والحسابات التجريبية وتختار كلمة مرور جديدة للمدير.</p><div class="row"><button type="button" class="btn pri" onclick="goLive()">بدء التشغيل الفعلي</button><button type="button" class="btn bad" onclick="resetAll()">إعادة ضبط التجربة</button></div>'):'')+
@@ -1081,7 +1113,7 @@ function render(){
   if(CLOUD&&BOOT){a.innerHTML=vBoot();return}
   if(!U){a.innerHTML=vLogin();return}
   var body=U.role=='admin'?vAdmin():U.role=='store'?vStore():vDriver();
-  a.innerHTML=headH()+navH()+'<main class="in'+(ENTER?' enter':'')+'">'+notiBanner()+body+'</main>';ENTER=0;
+  a.innerHTML=headH()+navH()+'<main class="in'+(ENTER?' enter':'')+'">'+phCard()+notiBanner()+body+'</main>';ENTER=0;
   try{notifyCheck()}catch(e){}
   if(F){var on=document.querySelector('.chp.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'})}
 }
@@ -1136,7 +1168,7 @@ function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collectio
   if(r=='store')q=C('orders').where('store','==',me).where('ar','==','');
   if(r=='driver')q=C('orders').where('driver','==',me).where('ar','==','');
   var on=function(k,ref,fn){UN.push(ref.onSnapshot(function(sn){if(!U)return;fn(sn);if(!RD[k]){RD[k]=1;ready()}else sync()},function(e){if(!U)return;if(!RD[k]){RD[k]=1;ready()}if(e&&e.code=='permission-denied')verify();else toast(fbErr(e))}))};
-  on('u',C('users'),function(sn){var rk={admin:0,store:1,driver:2},l=sn.docs.map(function(d){var x=d.data();return{u:d.id,name:x.name,role:x.role,uid:x.uid}});
+  on('u',C('users'),function(sn){var rk={admin:0,store:1,driver:2},l=sn.docs.map(function(d){var x=d.data();return{u:d.id,name:x.name,role:x.role,uid:x.uid,ph:x.ph||''}});
     l.sort(function(a,b){return rk[a.role]-rk[b.role]||String(a.name).localeCompare(String(b.name),'ar')});
     S.users=l;var m=usr(U.u),fu=FA.currentUser;if(!m||!fu||m.uid!=fu.uid){kick();return}U=m;if(!(sn.metadata&&sn.metadata.fromCache))RESTORED=0});
   on('c',DB.doc('meta/config'),function(sn){if(!sn.exists)return;var d=sn.data();S.zones=d.zones||[];S.period=d.period||ym(new Date());S.closedFor=d.closedFor||'';S.bk=d.bk||0;S.live=d.live||0;S.zv=d.zv||0;SHD.cfg=JSON.stringify(cfgData());SHD.ok=1;if(U.role=='admin'&&S.zv<ZV){zonesUpgrade();save()}});
@@ -1179,7 +1211,7 @@ function mkAuth(u,v,pw,tries){var app=firebase.initializeApp(CFG,'aux'+(++AUX)),
     function(e){fin();if(e&&e.code=='auth/email-already-in-use'&&tries<6)return mkAuth(u,v+1,pw,tries+1);throw e})}
 function userCloud(u,pw,prof,msg){if(BUSY)return;BUSY=1;toast('جارٍ الحفظ…');
   DB.doc('logins/'+u).get().then(function(d){return mkAuth(u,(d.exists?(+d.data().v||0):0)+1,pw,0)})
-  .then(function(r){var bt=DB.batch(),ur=DB.doc('users/'+u);if(prof)bt.set(ur,{name:prof.name,role:prof.role,uid:r.uid});else bt.update(ur,{uid:r.uid});bt.set(DB.doc('logins/'+u),{v:r.v});return bt.commit()})
+  .then(function(r){var bt=DB.batch(),ur=DB.doc('users/'+u);if(prof)bt.set(ur,{name:prof.name,role:prof.role,uid:r.uid,ph:prof.ph||''});else bt.update(ur,{uid:r.uid});bt.set(DB.doc('logins/'+u),{v:r.v});return bt.commit()})
   .then(function(){BUSY=0;closeSheet();render();toast(msg)},function(e){BUSY=0;toast('تعذّر الحفظ: '+fbErr(e))})}
 function doSetup(){var a=document.getElementById('sp1').value,b=document.getElementById('sp2').value,le=document.getElementById('le');
   if(a.length<6){le.textContent='كلمة المرور 6 أحرف على الأقل';return}if(a!=b){le.textContent='كلمتا المرور غير متطابقتين';return}
