@@ -64,9 +64,9 @@ const FILE = 'file://' + process.argv[2];
   await login('admin', 'admin123');
   await tab('الأسعار');
   check('Prices: Tripoli areas have editable price inputs', (await page.locator('#zcenter').count()) === 1 && (await page.locator('#zsub').count()) === 1);
-  check('Prices: no zone is marked fixed', (await page.locator('text=ثابتة').count()) === 0);
+  check('Prices: no zone price is locked', (await page.locator('.zc input[disabled]').count()) === 0);
   await page.fill('#zcenter', '18');
-  await page.click('button[data-id="center"]'); await page.waitForTimeout(150);
+  await page.click('button.pri[data-id="center"]'); await page.waitForTimeout(150);
   s = await st();
   check('Prices: Tripoli centre saved as 18', s.zones.find(z => z.id === 'center').fee === 18, s.zones.find(z => z.id === 'center').fee);
   await page.waitForTimeout(2700);
@@ -129,7 +129,7 @@ const FILE = 'file://' + process.argv[2];
     });
     await p2.reload(); await p2.waitForTimeout(150);
     let t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
-    check('old zone list: PDF towns added, Zawiya at 20, version stamped', t.zv === 1 && t.zones.length > 50 && t.zones.find(z => z.id === 'x2').fee === 20, [t.zv, t.zones.length, t.zones.find(z => z.id === 'x2').fee]);
+    check('old zone list: PDF towns added, Zawiya at 20, version stamped', t.zv === 2 && t.zones.length > 50 && t.zones.find(z => z.id === 'x2').fee === 20, [t.zv, t.zones.length, t.zones.find(z => z.id === 'x2').fee]);
     await p2.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('af_v1'));
       d.zones = d.zones.filter(z => z.name !== 'هراوة');
@@ -140,6 +140,57 @@ const FILE = 'file://' + process.argv[2];
     check('a deleted PDF town stays deleted after reload', !t.zones.some(z => z.name === 'هراوة'), t.zones.length);
     check('old zone list: no page errors', errs2.length === 0, errs2);
     await ctx2.close();
+  }
+
+  // fixed office share: Daraj and Ghadames 20 د.ل on every new order; the size surcharge adds on top
+  {
+    const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar' });
+    const p3 = await ctx3.newPage(); const errs3 = [];
+    p3.on('pageerror', e => errs3.push(e.message));
+    await p3.goto(FILE);
+    // a list already at version 1, where the admin changed Daraj's price: the upgrade keeps the price and adds the share
+    await p3.evaluate(() => { const d = seed(); d.zv = 1; d.zones.forEach(z => { delete z.oc; if (z.name === 'درج') z.fee = 35; }); localStorage.setItem('af_v1', JSON.stringify(d)); });
+    await p3.reload(); await p3.waitForTimeout(150);
+    const S3 = () => p3.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
+    let d = await S3();
+    const zd = d.zones.find(z => z.name === 'درج'), zg = d.zones.find(z => z.name === 'غدامس');
+    check('upgrade: Daraj and Ghadames get a fixed 20 share, prices kept', d.zv === 2 && zd.oc === 20 && zg.oc === 20 && zd.fee === 35, [d.zv, zd, zg]);
+    check('upgrade: other towns have no fixed share', d.zones.filter(z => z.oc != null).length === 2);
+    const lg3 = async (u, pw) => { await p3.fill('#lu', u); await p3.fill('#lp', pw); await p3.click('.lform button[type=submit]'); await p3.waitForSelector('nav.nav'); };
+    const out3 = async () => { await p3.click('button.me'); await p3.click('.sheet button:has-text("تسجيل الخروج")'); await p3.waitForSelector('.lform'); };
+    const order = async (city, cust) => {
+      await p3.click('nav.nav button:has-text("طلب جديد")'); await p3.waitForTimeout(100);
+      await p3.fill('#cn', cust); await p3.fill('#cp', '0914440' + String(Math.floor(Math.random() * 900 + 100)));
+      await p3.fill('#ca', city); await p3.selectOption('#czc', city);
+      await p3.fill('#cc', '100'); await p3.click('form.card button[type=submit]'); await p3.waitForTimeout(250);
+    };
+    await lg3('store1', '1234');
+    await order('درج', 'زبون درج'); await order('غدامس', 'زبون غدامس'); await order('طرابلس', 'زبون طرابلس');
+    d = await S3();
+    check('store orders arrive without a commission (the store never sets it)', d.orders.length === 3 && d.orders.every(o => o.comm == null), d.orders.map(o => [o.zname, o.comm]));
+    await out3(); await lg3('admin', 'admin123');
+    d = await S3();
+    const od = d.orders.find(o => o.zname === 'درج'), og = d.orders.find(o => o.zname === 'غدامس'), ot = d.orders.find(o => o.zname !== 'درج' && o.zname !== 'غدامس');
+    check('Daraj order: office 20, driver gets the rest', od.comm === 20 && od.drv === 15 && od.fee === 35, [od.fee, od.comm, od.drv]);
+    check('Ghadames order: office 20', og.comm === 20 && og.drv === og.fee - 20, [og.fee, og.comm, og.drv]);
+    check('Tripoli order: commission still typed by hand', ot.comm == null);
+    // size surcharge on the Daraj order: fee and office share both rise by 10
+    await p3.evaluate(id => showOrder(id), od.id); await p3.fill('#exx', '10'); await p3.click('button[onclick^="setExtra"]'); await p3.waitForTimeout(150);
+    let o = (await S3()).orders.find(x => x.id === od.id);
+    check('surcharge adds to the fixed share', o.fee === 45 && o.comm === 30 && o.drv === 15, [o.fee, o.comm, o.drv]);
+    // a share the admin changes by hand stays
+    await p3.evaluate(id => { accept(id); showOrder(id); }, og.id); await p3.fill('#cmx', '12'); await p3.click('button[onclick^="setComm"]'); await p3.waitForTimeout(150);
+    await p3.evaluate(() => render()); o = (await S3()).orders.find(x => x.id === og.id);
+    check('a share typed by hand is kept', o.comm === 12, o.comm);
+    // prices tab: the share shows and can be changed or removed
+    await p3.click('nav.nav button:has-text("الأسعار")'); await p3.waitForTimeout(100);
+    check('prices tab shows the fixed share', (await p3.locator('.zc:has-text("درج") .oc').innerText()).includes('20'));
+    await p3.click('.zc:has-text("درج") .oc'); await p3.fill('#ocx', ''); await p3.click('.sheet button:has-text("حفظ")'); await p3.waitForTimeout(100);
+    await p3.click('.zc:has-text("غدامس") .oc'); await p3.fill('#ocx', '25'); await p3.click('.sheet button:has-text("حفظ")'); await p3.waitForTimeout(100);
+    d = await S3();
+    check('share removed for Daraj and changed for Ghadames', d.zones.find(z => z.name === 'درج').oc === undefined && d.zones.find(z => z.name === 'غدامس').oc === 25);
+    check('fixed share: no page errors', errs3.length === 0, errs3);
+    await ctx3.close();
   }
 
   check('no page errors', errors.length === 0, errors);
