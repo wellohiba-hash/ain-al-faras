@@ -393,7 +393,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261216.1900';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261217.1610';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -774,11 +774,17 @@ function restore(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileR
     if(!d||!Array.isArray(d.users)||!Array.isArray(d.orders)||!Array.isArray(d.zones)||!d.users.some(function(a){return a&&a.role=='admin'&&a.u&&a.p})){toast('الملف ليس نسخة احتياطية صحيحة');return}
     ask('استرجاع هذه النسخة؟ تُستبدل كل البيانات الحالية. عدد الطلبات في النسخة: '+d.orders.length+'.',function(){d.archive=d.archive||[];d.next=d.next||1001;d.period=d.period||ym(new Date());S=d;save();out();toast('تم استرجاع النسخة، سجّل الدخول من جديد')},'danger','استرجاع')};
   r.readAsText(f);inp.value=''}
+/* rebuild an empty price list: the built-in list, then every zone the open orders use, at the last fee charged there */
+function zonesRestore(){if(!U||U.role!='admin'||S.zones.length)return;
+  ask('استرجاع قائمة الأسعار؟',function(){var z=seed().zones,by={},n=0;z.forEach(function(q){by[q.id]=q});
+    S.orders.filter(function(o){return o.zone&&/^(request|pending|out|delivered)$/.test(o.status)}).sort(function(a,b){return (a.ts||0)-(b.ts||0)}).forEach(function(o){
+      var f=(+o.fee||0)-(+o.extra||0);if(!(f>0))return;var q=by[o.zone];if(!q){q=by[o.zone]={id:o.zone,name:o.zname||o.zone,city:o.zname||o.zone,fee:f};z.push(q);n++}else q.fee=f});
+    S.zones=z;S.zv=ZV;save();render();toast('رجعت '+z.length+' منطقة'+(n?'، منها '+n+' من الطلبات':''))},'','استرجاع')}
 function saveZone(id){var v=+document.getElementById('z'+id).value;if(!(v>0)){toast('أدخل سعراً صحيحاً');return}zn(id).fee=v;save();render();toast('تم حفظ السعر')}
 function addZone(){var n=document.getElementById('zn').value.trim(),c=document.getElementById('zcy').value.trim(),v=+document.getElementById('zf').value;
   if(!n||!(v>0)){toast('أدخل الاسم وسعر التوصيل');return}
   S.zones.push({id:'x'+Date.now(),name:n,city:c||n,fee:v});save();render();toast('تمت إضافة '+n)}
-function delZone(id){ask('حذف هذه المنطقة؟ الطلبات القديمة لا تتأثر.',function(){S.zones=S.zones.filter(function(z){return z.id!=id});save();render()},'danger','حذف')}
+function delZone(id){if(S.zones.length<2){toast('لازم تبقى منطقة وحدة على الأقل');return}ask('حذف هذه المنطقة؟ الطلبات القديمة لا تتأثر.',function(){S.zones=S.zones.filter(function(z){return z.id!=id});save();render()},'danger','حذف')}
 function manualClose(){var n=S.orders.filter(function(o){return dDue(o)||sDue(o)}).length;
   ask('إغلاق الشهر وأرشفة الطلبات المنتهية الآن؟'+(n?' الطلبات غير المسوّاة ('+n+') تبقى مفتوحة حتى تسوية حسابها.':''),function(){
   if(!closeMonth(S.period)){toast(n?'سوِّ الحسابات أولاً، لا توجد طلبات مسوّاة للإغلاق':'لا توجد طلبات منتهية للإغلاق');return}
@@ -1220,6 +1226,7 @@ function vAdmin(){
     (CLOUD&&!S.live?sec('بدء التشغيل الفعلي','<p class="mu" style="margin-bottom:12px">قبل أول يوم عمل امسح بيانات التجربة: تُحذف كل الطلبات والتسويات وتقارير الأرشيف، ويرجع ترقيم الطلبات إلى AF-1001. الحسابات والأسعار تبقى كما هي. هذا الخيار يظهر مرة واحدة فقط.</p><div class="row"><button type="button" class="btn pri" onclick="freshSheet()">مسح بيانات التجربة والبدء</button><button type="button" class="btn" onclick="keepData()">بياناتي حقيقية، أبقِها</button></div>'):'')}
   if(T=='zones'){
     return pg('الأسعار','حدّد سعر كل منطقة. مناطق طرابلس لها أسعارها، وكل مدينة خارجها بسعر واحد')+
+    (S.zones.length?'':'<section class="card phreq"><h2 class="ct">'+ic('pin',18)+' قائمة الأسعار فاضية</h2><p class="mu" style="margin:4px 0 12px">الأسعار ما وصلتش من قاعدة البيانات، والمتاجر ما تقدرش تختار مدينة. اضغط «استرجاع الأسعار» ترجع مناطق طرابلس ومدن قائمة الأسعار، وكل منطقة مستعملة في طلبات الشهر بآخر سعر انحسب عليها. بعدها راجع الأسعار وعدّل اللي تبيه.</p><button type="button" class="btn pri block" onclick="zonesRestore()">'+ic('plus',18)+'استرجاع الأسعار</button></section>')+
     zoneGroups().map(function(g){
       return '<h2 class="ct" style="margin:18px 0 10px">'+esc(g.h)+'</h2><div class="'+(g.one?'zg zl':'zg')+'">'+g.zs.map(function(z){
         return '<article class="card zc'+(g.one?' zr':'')+'"><div class="zc-h"><b>'+esc(z.name)+'</b></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
@@ -1336,7 +1343,7 @@ function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collectio
   on('u',C('users'),function(sn){var rk={admin:0,store:1,driver:2},l=sn.docs.map(function(d){var x=d.data();return{u:d.id,name:x.name,role:x.role,uid:x.uid,ph:x.ph||''}});
     l.sort(function(a,b){return rk[a.role]-rk[b.role]||String(a.name).localeCompare(String(b.name),'ar')});
     S.users=l;var m=usr(U.u),fu=FA.currentUser;if(!m||!fu||m.uid!=fu.uid){kick();return}U=m;if(!(sn.metadata&&sn.metadata.fromCache))RESTORED=0});
-  on('c',DB.doc('meta/config'),function(sn){if(!sn.exists)return;var d=sn.data();S.zones=d.zones||[];S.period=d.period||ym(new Date());S.closedFor=d.closedFor||'';S.bk=d.bk||0;S.live=d.live||0;S.zv=d.zv||0;SHD.cfg=JSON.stringify(cfgData());SHD.ok=1;if(U.role=='admin'&&S.zv<ZV){zonesUpgrade();save()}});
+  on('c',DB.doc('meta/config'),function(sn){if(!sn.exists){if(U.role=='admin'){SHD.ok=1;SHD.cfg=''}return}var d=sn.data();S.zones=d.zones||[];S.period=d.period||ym(new Date());S.closedFor=d.closedFor||'';S.bk=d.bk||0;S.live=d.live||0;S.zv=d.zv||0;SHD.cfg=JSON.stringify(cfgData());SHD.ok=1;if(U.role=='admin'&&S.zv<ZV){zonesUpgrade();save()}});
   on('n',DB.doc('meta/counter'),function(sn){if(sn.exists)S.next=sn.data().next});
   on('o',q,function(sn){var docs=sn.docs.map(function(d){return d.data()});docs.sort(function(a,b){return (b.ts||0)-(a.ts||0)});
     S.orders=mergeList(S.orders,docs,'id');SHD.o={};S.orders.forEach(function(o){SHD.o[o.id]=JSON.stringify(o)});if(!BOOT)try{notifyCheck()}catch(e){}});
@@ -1361,7 +1368,7 @@ function cloudSave(){if(!U||!DB)return;var w=PEND,FV=firebase.firestore.FieldVal
       if(n)w.push({t:'upd',p:'orders/'+o.id,d:pt})}
     SHD.o[o.id]=js});
   if(U.role=='admin'){
-    if(SHD.ok){var c=JSON.stringify(cfgData());if(c!==SHD.cfg){SHD.cfg=c;w.push({t:'set',p:'meta/config',d:JSON.parse(c)})}}
+    if(SHD.ok&&S.zones.length){var c=JSON.stringify(cfgData());if(c!==SHD.cfg){SHD.cfg=c;w.push({t:'set',p:'meta/config',d:JSON.parse(c)})}}
     (S.archive||[]).forEach(function(x){if(x.k&&!SHD.ar[x.k]){SHD.ar[x.k]=1;w.push({t:'set',p:'archive/'+x.k,d:JSON.parse(JSON.stringify(x))})}});
     (S.setl||[]).forEach(function(x){if(x.k&&!SHD.st[x.k]){SHD.st[x.k]=1;w.push({t:'set',p:'setl/'+x.k,d:JSON.parse(JSON.stringify(x))})}})}
   for(var i=0;i<w.length;i+=400)(function(part){var bt=DB.batch();part.forEach(function(x){var rf=DB.doc(x.p);if(x.t=='set')bt.set(rf,x.d);else if(x.t=='upd')bt.update(rf,x.d);else bt.delete(rf)});

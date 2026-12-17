@@ -206,6 +206,42 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await ctx.close();
   }
 
+  // S9: the price list came back empty from the database: nothing writes an empty list, the admin restores it
+  {
+    const { ctx, page } = await newPage(browser, baseSeed({ docs: {
+      'meta/config': { zones: [], fees: {}, period, closedFor: '', bk: 0, live: 1, zv: 1 },
+      'orders/AF-1004': { id: 'AF-1004', store: 'store1', cust: 'مريم', phone: '0915555555', addr: 'جنزور', map: '', note: '', zone: 'x123', zname: 'جنزور', cod: 0, fee: 22, extra: 4, comm: null, drv: null, status: 'pending', driver: '', ar: '', ts: Date.now() - 5e6, log: [{ s: 'created', t: Date.now() - 5e6 }] },
+      'orders/AF-1001': { id: 'AF-1001', store: 'store1', cust: 'علي', phone: '0912345678', addr: 'طرابلس', map: '', note: '', zone: 'center', zname: 'وسط البلاد', cod: 120, fee: 17, comm: null, drv: null, status: 'out', driver: 'driver1', ar: '', ts: Date.now() - 3e6, log: [{ s: 'created', t: Date.now() - 3e6 }] }
+    } }));
+    await login(page, 'admin', 'secret123');
+    await page.click('nav.nav button:has-text("الأسعار")'); await page.waitForTimeout(300);
+    check('S9a empty price list shows the restore card', (await page.locator('button:has-text("استرجاع الأسعار")').count()) === 1);
+    // an unrelated admin save must not write the empty list over the config
+    await page.evaluate(() => { const o = findO('AF-1001'); o.note = 'x'; save(); }); await page.waitForTimeout(400);
+    let s = await F(page);
+    check('S9b no empty price list is written', Array.isArray(s.docs['meta/config'].zones) && s.docs['meta/config'].zones.length === 0 && s.docs['orders/AF-1001'].note === 'x');
+    await page.click('button:has-text("استرجاع الأسعار")'); await page.click('#ay'); await page.waitForTimeout(600);
+    s = await F(page);
+    const z = s.docs['meta/config'].zones, cf = s.docs['meta/config'].fees;
+    check('S9c list restored in the database', z.length >= 61, z.length);
+    check('S9d a zone known only from orders comes back at its last fee, without the size surcharge', z.some(q => q.id === 'x123' && q.name === 'جنزور' && q.fee === 18) && cf.x123 === 18, z.find(q => q.id === 'x123'));
+    check('S9e a built-in zone takes the fee last charged on it', z.find(q => q.id === 'center').fee === 17 && cf.center === 17);
+    check('S9f prices tab lists the zones again', (await page.locator('.zc').count()) >= 61 && (await page.locator('button:has-text("استرجاع الأسعار")').count()) === 0);
+    check('S9g no page errors', page.errs.length === 0, page.errs);
+    await ctx.close();
+  }
+  // S10: no config document at all: the admin can still restore it
+  {
+    const seed = baseSeed({}); delete seed.docs['meta/config'];
+    const { ctx, page } = await newPage(browser, seed);
+    await login(page, 'admin', 'secret123');
+    await page.click('nav.nav button:has-text("الأسعار")'); await page.waitForTimeout(300);
+    await page.click('button:has-text("استرجاع الأسعار")'); await page.click('#ay'); await page.waitForTimeout(600);
+    const s = await F(page);
+    check('S10 missing config is recreated with the prices', s.docs['meta/config'] && s.docs['meta/config'].zones.length >= 61, s.docs['meta/config'] && s.docs['meta/config'].zones.length);
+    await ctx.close();
+  }
+
   await browser.close();
   results.forEach(r => console.log(r));
   console.log(failures ? failures + ' FAILED' : 'ALL CLOUD CHECKS PASSED');
