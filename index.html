@@ -141,6 +141,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 .note{font-size:13.5px;background:var(--surface-2);border-radius:10px;padding:8px 10px}
 .urow .amt{font-variant-numeric:tabular-nums;white-space:nowrap}
 .why{font-size:13px;font-weight:600;color:var(--warn-fg);background:var(--warn-bg);border-radius:10px;padding:6px 10px}
+.zc-h .oc{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:3px 0 0;text-align:right;white-space:nowrap}.zc-h .oc.fx{color:var(--accent)}.zc-h .oc:hover{color:var(--accent)}
 .noph{color:var(--bad);font-weight:700;font-size:13px;white-space:nowrap}
 .phreq{border:1.5px solid var(--bad)}
 .phreq .ct{display:flex;align-items:center;gap:6px;color:var(--bad)}
@@ -230,7 +231,7 @@ tbody tr:last-child td{border-bottom:0}
 tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 .zg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
 .zc{display:grid;gap:10px}
-.zc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
+.zc-h{display:flex;flex-direction:column;align-items:flex-start;gap:0;font-size:16px}
 .zc-f{display:flex;align-items:center;gap:8px}
 .zc-f input{max-width:110px}
 .zc .fee{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -248,7 +249,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 .am-t{display:grid;gap:2px;flex:1;min-width:0}
 .am-n{font-size:20px;font-variant-numeric:tabular-nums}
 .zr{display:flex;align-items:center;gap:10px;padding:12px 14px}
-.zr .zc-h{flex:1;min-width:0;overflow-wrap:anywhere}
+.zr .zc-h{flex:1;min-width:0;overflow-wrap:break-word}
 .zr .zc-f{flex:none}
 .zr .zc-f input{width:84px}
 .zsel{display:grid;gap:12px;min-width:0;align-content:start}
@@ -382,7 +383,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261217.1600';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261217.1820';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -450,7 +451,9 @@ function fmtT(t){if(!t)return '';var d=new Date(t),n=new Date(),p=function(x){re
   return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+hm}
 /* the company's delivery price list (PDF): one zone per town, priced as printed.
    Towns with no price on the PDF are not listed here yet. */
-var ZV=1;
+var ZV=2;
+/* towns where the office share is fixed (د.ل); a size surcharge still adds on top */
+var FIXOC={'درج':20,'غدامس':20};
 var PDFZ=[['هراوة',30],['بن جواد',30],['سرت',30],['تاورغاء',30],['امساعد',40],['طبرق',40],['البيضاء',40],['شحات',40],['المرج',40],['الأبيار',40],
 ['الزاوية',20,'x2'],['صبراته',25],['عجيلات',25],['صرمان',30],['الجميل',30],['زوارة',30],['زلطن',30],['رقدالين',30],['رأس جدير',40],
 ['بيرغنم',25],['عزيزية',25],['ككله',30],['يفرن',30],['الحرابه',30],['قلعة',30],['الجوش',35],['الزنتان',35],['الرجبان',35],['الرياينه',35],['نالوت',40],['وازن',40],['تيجي',40],['الرحيبات',40],['بدر',40],
@@ -459,10 +462,13 @@ var PDFZ=[['هراوة',30],['بن جواد',30],['سرت',30],['تاورغاء'
 ['سيناون',20],['شعواء',20],['درج',20],['اوال',20],['غدامس',20],
 ['اوجله',40],['كفرة',40],['تازربو',40],
 ['براك شاطي',30],['سبها',30],['الشويرف',30],['غات',40],['مرزق',40],['ام الارانب',40],['الغريفة',40],['اوباري',40]];
-function pdfZones(){return PDFZ.map(function(a,i){return {id:a[2]||'p'+(i+1),name:a[0],city:a[0],fee:a[1]}})}
+function pdfZones(){return PDFZ.map(function(a,i){var z={id:a[2]||'p'+(i+1),name:a[0],city:a[0],fee:a[1]};if(FIXOC[a[0]]!=null)z.oc=FIXOC[a[0]];return z})}
 /* a zone list saved before this price list gets the PDF towns once (the same zone is updated, not repeated);
    after that the admin's own changes and deletions stay as they are */
-function zonesUpgrade(){pdfZones().forEach(function(p){var z=S.zones.filter(function(q){return q.id==p.id})[0]||S.zones.filter(function(q){return q.name==p.name})[0];if(z){z.fee=p.fee;z.city=p.city}else S.zones.push(p)});S.zv=ZV}
+function zonesUpgrade(){var v=S.zv||0;
+  if(v<1){pdfZones().forEach(function(p){var z=S.zones.filter(function(q){return q.id==p.id})[0]||S.zones.filter(function(q){return q.name==p.name})[0];if(z){z.fee=p.fee;z.city=p.city}else S.zones.push(p)});}
+  if(v<2)S.zones.forEach(function(z){var k=FIXOC[normAr(z.name)==normAr('درج')?'درج':normAr(z.name)==normAr('غدامس')?'غدامس':''];if(k!=null&&z.oc==null)z.oc=k});
+  S.zv=ZV}
 function seed(){return{users:[
 {u:'admin',p:'admin123',role:'admin',name:'مدير النظام'},
 {u:'store1',p:'1234',role:'store',name:'متجر النور',ph:'0911000001'},
@@ -601,6 +607,7 @@ function newOrder(store,v){
   var z=zn(v.zone);if(!z.id){toast('اختر المنطقة');return}
   var now=Date.now(),o={id:'',store:store,cust:v.cust,phone:v.phone,addr:v.addr,map:v.map||'',note:v.note||'',zone:z.id,zname:z.name,cod:Math.max(0,+v.cod||0),
     fee:z.fee,comm:null,drv:null,status:U.role=='admin'?'pending':'request',driver:'',ar:'',ts:now,log:[{s:'created',t:now}]};
+  if(U.role=='admin')autoComm(o);
   var go=function(){if(CLOUD)addCloud(o);else placeLocal(o)};
   var dup=S.orders.filter(function(x){return x.store==store&&pkey(x.phone)==pkey(v.phone)&&['delivered','returned','cancelled'].indexOf(x.status)<0})[0];
   if(dup){ask('لدى هذا المتجر طلب مفتوح لنفس الرقم: '+dup.id+' ('+ST[dup.status]+'). هل تريد إنشاء طلب جديد؟',go,'pri','إنشاء طلب جديد');return}
@@ -733,6 +740,13 @@ function setExtra(id){var o=findO(id);if(!o||!U||U.role!='admin'||settled(o)||is
   o.extra=x;o.fee=r2(o.fee+d);if(hasC(o))o.comm=r2(Math.max(0,o.comm+d)),o.drv=r2(o.fee-o.comm);
   lg(o,{s:'extra',v:x});save();closeSheet();HL=id;render();HL='';
   toast(x?'رسوم التوصيل صارت '+num(o.fee)+' د.ل (منها '+num(x)+' زيادة حجم)':'أُلغيت زيادة الحجم، رسوم التوصيل '+num(o.fee)+' د.ل')}
+function zoneOc(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z&&z.oc!=null&&z.oc!==''?+z.oc:null}
+function autoComm(o){if(o.comm!=null||o.ar||!/^(request|pending|out)$/.test(o.status))return 0;var c=zoneOc(o);if(c==null)return 0;
+  o.comm=r2(Math.min(+o.fee||0,c+(+o.extra||0)));o.drv=r2(o.fee-o.comm);return 1}
+function autoComms(){if(!U||U.role!='admin'||!S.zones.length)return;var n=0;S.orders.forEach(function(o){n+=autoComm(o)});if(n)save()}
+function ocSheet(id){var z=zn(id);if(!z.id)return;openSheet(shHead('حصة المكتب الثابتة — '+esc(z.name))+'<p class="mu" style="margin:0 0 12px">تتحط تلقائياً على كل طلب لهذه المنطقة، والمندوب ياخذ الباقي من رسوم التوصيل. زيادة الحجم تنزاد عليها. خليها فاضية باش تكتب العمولة بيدك في كل طلب.</p><div class="f"><label for="ocx">حصة المكتب (د.ل)</label><input id="ocx" type="number" min="0" inputmode="decimal" value="'+(z.oc!=null?z.oc:'')+'" data-focus></div><button type="button" class="btn pri big block" data-id="'+esc(id)+'" onclick="saveOc(this.dataset.id)">حفظ</button>')}
+function saveOc(id){var z=zn(id),v=document.getElementById('ocx').value.trim();if(!z.id)return;if(v!==''&&(isNaN(+v)||+v<0)){toast('أدخل مبلغاً صحيحاً، أو خليها فاضية');return}
+  if(v==='')delete z.oc;else z.oc=r2(+v);save();closeSheet();render();toast(v===''?'العمولة في '+z.name+' تنكتب باليد':'حصة المكتب في '+z.name+' ثابتة '+num(z.oc)+' د.ل')}
 function setComm(id){var o=findO(id);if(!o||!U||U.role!='admin')return;var v=document.getElementById('cmx').value.trim();
   if(v===''||isNaN(+v)||+v<0||+v>o.fee){toast('أدخل حصة المكتب بين 0 و'+num(o.fee)+' د.ل');return}
   o.comm=r2(+v);o.drv=r2(o.fee-o.comm);lg(o,{s:'comm'});save();closeSheet();HL=id;render();HL='';
@@ -1065,7 +1079,7 @@ function vAdmin(){
     (S.zones.length?'':'<section class="card phreq"><h2 class="ct">'+ic('pin',18)+' قائمة الأسعار فاضية</h2><p class="mu" style="margin:4px 0 12px">الأسعار ما وصلتش من قاعدة البيانات، والمتاجر ما تقدرش تختار مدينة. اضغط «استرجاع الأسعار» ترجع مناطق طرابلس ومدن قائمة الأسعار، وكل منطقة مستعملة في طلبات الشهر بآخر سعر انحسب عليها. بعدها راجع الأسعار وعدّل اللي تبيه.</p><button type="button" class="btn pri block" onclick="zonesRestore()">'+ic('plus',18)+'استرجاع الأسعار</button></section>')+
     zoneGroups().map(function(g){
       return '<h2 class="ct" style="margin:18px 0 10px">'+esc(g.h)+'</h2><div class="'+(g.one?'zg zl':'zg')+'">'+g.zs.map(function(z){
-        return '<article class="card zc'+(g.one?' zr':'')+'"><div class="zc-h"><b>'+esc(z.name)+'</b></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
+        return '<article class="card zc'+(g.one?' zr':'')+'"><div class="zc-h"><b>'+esc(z.name)+'</b><button type="button" class="lnk oc'+(z.oc!=null?' fx':'')+'" data-id="'+esc(z.id)+'" onclick="ocSheet(this.dataset.id)">'+(z.oc!=null?'حصة المكتب '+num(z.oc)+' د.ل':'حصة المكتب باليد')+'</button></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
     '<section class="card"><h2 class="ct">إضافة منطقة أو مدينة</h2><div class="g2"><div class="f"><label for="zn">الاسم</label><input id="zn" placeholder="مثال: جنزور أو طريق المطار"></div><div class="f"><label for="zcy">تابعة لمدينة (اختياري)</label><input id="zcy" list="zcl" placeholder="فارغ = مدينة مستقلة"><datalist id="zcl">'+cityList().map(function(k){return '<option value="'+esc(k)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
   var back='<button type="button" class="btn sm ghost" style="margin-bottom:6px;width:auto;display:inline-flex" onclick="openArch(\'\')"><span style="display:inline-flex;transform:scaleX(-1)">'+ic('chev',16)+'</span>رجوع للأرشيف</button>';
   if(AV=='dl'||AV=='ret')return back+pg(AV=='dl'?'الطلبيات المسلّمة':'الرواجع',AV=='dl'?'كل الطلبيات اللي تسلّمت للزبائن هذا الشهر':'الرواجع والطلبيات الملغية اللي رجعت للمتاجر هذا الشهر')+'<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>';
@@ -1115,7 +1129,8 @@ function headH(){return '<header class="top"><div class="in"><div class="brand">
 function navH(){var need=S.orders.filter(function(o){return o.status=='request'||o.status=='pending'||isOpenRet(o)||needsBack(o)}).length,pk=S.orders.filter(function(o){return o.store==U.u&&(o.status=='atoffice'||needsBack(o))}).length;
   return '<nav class="nav" aria-label="التنقل"><div class="in">'+TABS[U.role].map(function(t){
     return '<button type="button" class="'+(T==t[0]?'on':'')+'" data-t="'+t[0]+'" onclick="tab(this.dataset.t)"'+(T==t[0]?' aria-current="page"':'')+'><span class="ip">'+ic(t[2],22)+(U.role=='admin'&&t[0]=='orders'&&need?'<i class="dot">'+need+'</i>':'')+(U.role=='store'&&t[0]=='mine'&&pk?'<i class="dot">'+pk+'</i>':'')+'</span><span>'+t[1]+'</span></button>'}).join('')+'</div></nav>'}
-function render(){
+function render(){try{autoComms()}catch(e){}
+
   var a=document.getElementById('app');
   if(CLOUD&&BOOT){a.innerHTML=vBoot();return}
   if(!U){a.innerHTML=vLogin();return}
