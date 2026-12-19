@@ -28,6 +28,8 @@ try {
   run('phones-flow.js', [localPath]);
   console.log('== barcodes: labels, scanner device, photo, camera ==');
   run('barcode-flow.js', [localPath]);
+  console.log('== delivered orders not settled with the store ==');
+  run('unsettled-flow.js', [localPath]);
   console.log('== cloud (offline Firebase stand-in) ==');
   run('cloud-flow.js', [path.join(root, 'index.html')]);
   console.log('\nALL SUITES PASSED');

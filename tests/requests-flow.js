@@ -93,14 +93,14 @@ const FILE = 'file://' + process.argv[2];
   check('admin delivers a driver order; logged as admin', (await byId('AF-1001')).status === 'delivered' && (await byId('AF-1001')).log.some(e => e.s === 'delivered' && e.by === 'admin'), (await byId('AF-1001')).status);
   check('a delivered order leaves the orders list', (await page.locator('#ol article[data-oid="AF-1001"]').count()) === 0);
   await tab('الأرشيف');
-  check('archive opens on a menu: delivered, returns, reports', (await page.locator('.amenu').count()) === 3 && (await page.locator('.amenu:has-text("الطلبيات المسلّمة")').innerText()).includes('1'));
+  check('archive opens on a menu: delivered, not settled with the store, returns, reports', (await page.locator('.amenu').count()) === 4 && (await page.locator('.amenu:has-text("الطلبيات المسلّمة")').innerText()).includes('1'));
   await page.click('.amenu:has-text("الطلبيات المسلّمة")'); await page.waitForTimeout(120);
   check('delivered list shows the delivered order', (await page.locator('#ol article[data-oid="AF-1001"]').count()) === 1 && (await cards()) === 1, await cards());
   await page.click('article[data-oid="AF-1001"] .lnk'); await page.waitForSelector('.sheet .tl');
   check('timeline says the admin delivered it', (await page.locator('.sheet .tl').innerText()).includes('تم التسليم (من الإدارة)'));
   await page.keyboard.press('Escape'); await page.waitForTimeout(100);
   await page.click('button:has-text("رجوع للأرشيف")'); await page.waitForTimeout(100);
-  check('back returns to the archive menu', (await page.locator('.amenu').count()) === 3);
+  check('back returns to the archive menu', (await page.locator('.amenu').count()) === 4);
   await tab('الطلبات');
 
   await page.evaluate(() => { window.print = () => {}; });
