@@ -394,7 +394,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261218.0000';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261219.1700';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -462,7 +462,16 @@ function fmtT(t){if(!t)return '';var d=new Date(t),n=new Date(),p=function(x){re
   return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+hm}
 /* the company's delivery price list (PDF): one zone per town, priced as printed.
    Towns with no price on the PDF are not listed here yet. */
-var ZV=2;
+var ZV=3;
+/* Tripoli areas and their delivery fees (د.ل): the city centre 10, the middle districts 15, the edges 20, the far outskirts 25.
+   Starting prices set from the 10–25 range on the price list and what Tripoli couriers charge; the admin edits them in the prices tab. */
+var TRIZ=[[10,'المدينة القديمة','الظهرة','شارع الجمهورية','شارع النصر','شارع عمر المختار','شارع الزاوية','شارع الجرابة','باب بن غشير','زاوية الدهماني','بن عاشور','النوفليين','فشلوم','رأس حسن','المنصورة'],
+  [15,'حي الأندلس','قرقارش','السياحية','غوط الشعال','قرجي','الدريبي','قدح','السراج','أبوسليم','الهضبة','الرياضية','الفلاح','غرغور','حي الزهور','الكيزة','صلاح الدين','طريق الشوك','الفرناج','الحي الجامعي','سيدي المصري','زناتة','سوق الجمعة','عرادة','الحشان'],
+  [20,'جنزور','تاجوراء','عين زارة','خلة الفرجان','طريق المطار','الكريمية'],
+  [25,'قصر بن غشير','السواني','وادي الربيع']];
+/* in alphabetical order, so a store finds its area quickly in the list */
+function triZones(){var r=[];TRIZ.forEach(function(t){t.slice(1).forEach(function(a){r.push({name:a,city:'طرابلس',fee:t[0]})})});
+  r.sort(function(a,b){return a.name.localeCompare(b.name,'ar')});r.forEach(function(z,i){z.id='t'+(i+1)});return r}
 /* towns where the office share is fixed (د.ل); a size surcharge still adds on top */
 var FIXOC={'درج':20,'غدامس':20};
 var PDFZ=[['هراوة',30],['بن جواد',30],['سرت',30],['تاورغاء',30],['امساعد',40],['طبرق',40],['البيضاء',40],['شحات',40],['المرج',40],['الأبيار',40],
@@ -476,9 +485,13 @@ var PDFZ=[['هراوة',30],['بن جواد',30],['سرت',30],['تاورغاء'
 function pdfZones(){return PDFZ.map(function(a,i){var z={id:a[2]||'p'+(i+1),name:a[0],city:a[0],fee:a[1]};if(FIXOC[a[0]]!=null)z.oc=FIXOC[a[0]];return z})}
 /* a zone list saved before this price list gets the PDF towns once (the same zone is updated, not repeated);
    after that the admin's own changes and deletions stay as they are */
-function zonesUpgrade(){var v=S.zv||0;
+function zonesUpgrade(){var v=S.zv||0;if(!S.zones.length)return;/* an empty list waits for «استرجاع الأسعار», which brings the whole current list */
+
   if(v<1){pdfZones().forEach(function(p){var z=S.zones.filter(function(q){return q.id==p.id})[0]||S.zones.filter(function(q){return q.name==p.name})[0];if(z){z.fee=p.fee;z.city=p.city}else S.zones.push(p)});}
   if(v<2)S.zones.forEach(function(z){var k=FIXOC[normAr(z.name)==normAr('درج')?'درج':normAr(z.name)==normAr('غدامس')?'غدامس':''];if(k!=null&&z.oc==null)z.oc=k});
+  /* v3: Tripoli is chosen by area; the two old blocks (centre / outskirts) go. Areas the admin already has are not added twice. */
+  if(v<3){S.zones=S.zones.filter(function(z){return z.id!='center'&&z.id!='sub'});var have={};S.zones.forEach(function(z){have[normAr(z.name)]=1});
+    S.zones=triZones().filter(function(z){return !have[normAr(z.name)]}).concat(S.zones)}
   S.zv=ZV}
 function seed(){return{users:[
 {u:'admin',p:'admin123',role:'admin',name:'مدير النظام'},
@@ -486,8 +499,7 @@ function seed(){return{users:[
 {u:'store2',p:'1234',role:'store',name:'متجر الأناقة',ph:'0921000002'},
 {u:'driver1',p:'1234',role:'driver',name:'أحمد',ph:'0911000003'},
 {u:'driver2',p:'1234',role:'driver',name:'محمد',ph:'0921000004'}],
-zones:[{id:'center',name:'وسط البلاد',city:'طرابلس',fee:15},{id:'sub',name:'ضواحي طرابلس',city:'طرابلس',fee:25},
-{id:'x1',name:'مصراتة',city:'مصراتة',fee:45}].concat(pdfZones()),
+zones:triZones().concat([{id:'x1',name:'مصراتة',city:'مصراتة',fee:45}],pdfZones()),
 orders:[],next:1001,archive:[],period:ym(new Date()),closedFor:'',zv:ZV}}
 function load(){try{var r=localStorage.getItem(K);if(r)return JSON.parse(r)}catch(e){}return seed()}
 function save(){if(CLOUD){cloudSave();return}try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('تعذّر حفظ البيانات في هذا الجهاز')}}
@@ -791,7 +803,7 @@ function restore(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileR
 /* rebuild an empty price list: the built-in list, then every zone the open orders use, at the last fee charged there */
 function zonesRestore(){if(!U||U.role!='admin'||S.zones.length)return;
   ask('استرجاع قائمة الأسعار؟',function(){var z=seed().zones,by={},n=0;z.forEach(function(q){by[q.id]=q});
-    S.orders.filter(function(o){return o.zone&&/^(request|pending|out|delivered)$/.test(o.status)}).sort(function(a,b){return (a.ts||0)-(b.ts||0)}).forEach(function(o){
+    S.orders.filter(function(o){return o.zone&&o.zone!='center'&&o.zone!='sub'&&/^(request|pending|out|delivered)$/.test(o.status)}).sort(function(a,b){return (a.ts||0)-(b.ts||0)}).forEach(function(o){
       var f=(+o.fee||0)-(+o.extra||0);if(!(f>0))return;var q=by[o.zone];if(!q){q=by[o.zone]={id:o.zone,name:o.zname||o.zone,city:o.zname||o.zone,fee:f};z.push(q);n++}else q.fee=f});
     S.zones=z;S.zv=ZV;save();render();toast('رجعت '+z.length+' منطقة'+(n?'، منها '+n+' من الطلبات':''))},'','استرجاع')}
 function saveZone(id){var v=+document.getElementById('z'+id).value;if(!(v>0)){toast('أدخل سعراً صحيحاً');return}zn(id).fee=v;save();render();toast('تم حفظ السعر')}
@@ -1243,7 +1255,7 @@ function vAdmin(){
     (S.zones.length?'':'<section class="card phreq"><h2 class="ct">'+ic('pin',18)+' قائمة الأسعار فاضية</h2><p class="mu" style="margin:4px 0 12px">الأسعار ما وصلتش من قاعدة البيانات، والمتاجر ما تقدرش تختار مدينة. اضغط «استرجاع الأسعار» ترجع مناطق طرابلس ومدن قائمة الأسعار، وكل منطقة مستعملة في طلبات الشهر بآخر سعر انحسب عليها. بعدها راجع الأسعار وعدّل اللي تبيه.</p><button type="button" class="btn pri block" onclick="zonesRestore()">'+ic('plus',18)+'استرجاع الأسعار</button></section>')+
     zoneGroups().map(function(g){
       return '<h2 class="ct" style="margin:18px 0 10px">'+esc(g.h)+'</h2><div class="'+(g.one?'zg zl':'zg')+'">'+g.zs.map(function(z){
-        return '<article class="card zc'+(g.one?' zr':'')+'"><div class="zc-h"><b>'+esc(z.name)+'</b><button type="button" class="lnk oc'+(z.oc!=null?' fx':'')+'" data-id="'+esc(z.id)+'" onclick="ocSheet(this.dataset.id)">'+(z.oc!=null?'عمولة المكتب '+num(z.oc)+' د.ل':'عمولة المكتب باليد')+'</button></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
+        return '<article class="card zc'+' zr'+'"><div class="zc-h"><b>'+esc(z.name)+'</b><button type="button" class="lnk oc'+(z.oc!=null?' fx':'')+'" data-id="'+esc(z.id)+'" onclick="ocSheet(this.dataset.id)">'+(z.oc!=null?'عمولة المكتب '+num(z.oc)+' د.ل':'عمولة المكتب باليد')+'</button></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
     '<section class="card"><h2 class="ct">إضافة منطقة أو مدينة</h2><div class="g2"><div class="f"><label for="zn">الاسم</label><input id="zn" placeholder="مثال: جنزور أو طريق المطار"></div><div class="f"><label for="zcy">تابعة لمدينة (اختياري)</label><input id="zcy" list="zcl" placeholder="فارغ = مدينة مستقلة"><datalist id="zcl">'+cityList().map(function(k){return '<option value="'+esc(k)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
   var back='<button type="button" class="btn sm ghost" style="margin-bottom:6px;width:auto;display:inline-flex" onclick="openArch(\'\')"><span style="display:inline-flex;transform:scaleX(-1)">'+ic('chev',16)+'</span>رجوع للأرشيف</button>';
   if(AV=='dl'||AV=='ret')return back+pg(AV=='dl'?'الطلبيات المسلّمة':'الرواجع',AV=='dl'?'كل الطلبيات اللي تسلّمت للزبائن هذا الشهر':'الرواجع والطلبيات الملغية اللي رجعت للمتاجر هذا الشهر')+'<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>';
