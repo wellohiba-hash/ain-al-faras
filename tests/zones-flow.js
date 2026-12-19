@@ -30,20 +30,24 @@ const FILE = 'file://' + process.argv[2];
 
   // 1. store form: the first box lists Tripoli first, then the other cities
   await login('store1', '1234');
+  const tid = (n) => page.evaluate(n => S.zones.find(z => z.name === n).id, n);
+  const OLD = await tid('المدينة القديمة'), JAN = await tid('جنزور'), SAW = await tid('السواني');
   const cityVals = await optVals('#czc');
   check('store form: city box lists Tripoli first, then Misrata, then the PDF towns', cityVals.length === 60 && cityVals[0] === 'طرابلس' && cityVals[1] === 'مصراتة' && cityVals.includes('الزاوية') && cityVals.includes('غدامس'), [cityVals.length, cityVals.slice(0, 4)]);
-  check('store form: Tripoli selected, its two areas shown', !(await areaHidden('cz')) && JSON.stringify(await optVals('#cz')) === JSON.stringify(['center', 'sub']), [await areaHidden('cz'), await optVals('#cz')]);
+  const triTexts = await optTexts('#cz');
+  check('store form: Tripoli selected, its 47 areas shown in alphabetical order, the old two blocks gone', !(await areaHidden('cz')) && triTexts.length === 47 && triTexts[0].startsWith('أبوسليم') && !triTexts.some(t => /وسط البلاد|ضواحي طرابلس/.test(t)), [await areaHidden('cz'), triTexts.length, triTexts.slice(0, 3)]);
+  check('store form: areas show their fees (centre 10, middle 15, edge 20, far 25)', triTexts.includes('الظهرة — 10 د.ل') && triTexts.includes('قرقارش — 15 د.ل') && triTexts.includes('جنزور — 20 د.ل') && triTexts.includes('السواني — 25 د.ل'), triTexts.slice(0, 6));
   await page.selectOption('#czc', 'مصراتة');
   check('store form: a city outside Tripoli hides the area box', (await areaHidden('cz')) && (await page.inputValue('#cz')) === 'x1', await page.inputValue('#cz'));
   check('store form: fee summary follows the city price (45)', /45/.test(await feeText()), await feeText());
   await page.selectOption('#czc', 'طرابلس');
-  await page.selectOption('#cz', 'sub');
-  check('store form: Tripoli area sub gives 25', /25/.test(await feeText()), await feeText());
+  await page.selectOption('#cz', SAW);
+  check('store form: Tripoli area السواني gives 25', /25/.test(await feeText()), await feeText());
   await page.fill('#cn', 'علي الفيتوري'); await page.fill('#cp', '0912345678'); await page.fill('#ca', 'طرابلس - حي الأندلس'); await page.fill('#cc', '120');
   await page.click('form.card button[type=submit]'); await page.waitForTimeout(250);
   let s = await st();
   const first = s.orders.find(o => o.cust === 'علي الفيتوري');
-  check('store order stores zone sub and fee 25', first && first.zone === 'sub' && first.fee === 25, first && [first.zone, first.fee]);
+  check('store order stores zone السواني and fee 25', first && first.zone === SAW && first.zname === 'السواني' && first.fee === 25, first && [first.zone, first.fee]);
 
   // 2. store: a city outside Tripoli is saved with its own zone and fee
   await tab('طلب جديد');
@@ -63,40 +67,41 @@ const FILE = 'file://' + process.argv[2];
   // 4. admin: Tripoli prices are editable like any other zone
   await login('admin', 'admin123');
   await tab('الأسعار');
-  check('Prices: Tripoli areas have editable price inputs', (await page.locator('#zcenter').count()) === 1 && (await page.locator('#zsub').count()) === 1);
+  check('Prices: Tripoli areas have editable price inputs', (await page.locator('#z' + OLD).count()) === 1 && (await page.locator('#z' + JAN).count()) === 1);
   check('Prices: no zone price is locked', (await page.locator('.zc input[disabled]').count()) === 0);
-  await page.fill('#zcenter', '18');
-  await page.click('button.pri[data-id="center"]'); await page.waitForTimeout(150);
+  await page.fill('#z' + OLD, '18');
+  await page.click('button.pri[data-id="' + OLD + '"]'); await page.waitForTimeout(150);
   s = await st();
-  check('Prices: Tripoli centre saved as 18', s.zones.find(z => z.id === 'center').fee === 18, s.zones.find(z => z.id === 'center').fee);
+  check('Prices: المدينة القديمة saved as 18', s.zones.find(z => z.id === OLD).fee === 18, s.zones.find(z => z.id === OLD).fee);
   await page.waitForTimeout(2700);
 
   // 5. admin: add a Tripoli area, and a city with no city given
-  await page.fill('#zn', 'طريق المطار'); await page.fill('#zcy', 'طرابلس'); await page.fill('#zf', '20');
+  await page.fill('#zn', 'النجيلة'); await page.fill('#zcy', 'طرابلس'); await page.fill('#zf', '20');
   await page.click('button:has-text("إضافة")'); await page.waitForTimeout(150);
-  await page.fill('#zn', 'جنزور'); await page.fill('#zf', '30');
+  await page.fill('#zn', 'بنغازي'); await page.fill('#zf', '30');
   await page.click('button:has-text("إضافة")'); await page.waitForTimeout(150);
   s = await st();
-  const airport = s.zones.find(z => z.name === 'طريق المطار');
-  const janzour = s.zones.find(z => z.name === 'جنزور');
+  const airport = s.zones.find(z => z.name === 'النجيلة');
+  const janzour = s.zones.find(z => z.name === 'بنغازي');
   check('added Tripoli area belongs to طرابلس', airport && airport.city === 'طرابلس' && airport.fee === 20, airport);
-  check('added city without city name is its own city', janzour && janzour.city === 'جنزور' && janzour.fee === 30, janzour);
+  check('added city without city name is its own city', janzour && janzour.city === 'بنغازي' && janzour.fee === 30, janzour);
   await logout();
 
   // 6. store: the new area appears under Tripoli, the new city as its own entry
   await login('store1', '1234');
   await tab('طلب جديد');
-  check('store form: Tripoli now has three areas', JSON.stringify(await optTexts('#cz')) === JSON.stringify(['وسط البلاد — 18 د.ل', 'ضواحي طرابلس — 25 د.ل', 'طريق المطار — 20 د.ل']), await optTexts('#cz'));
-  check('store form: a single-area city shows its price in the city box', (await optTexts('#czc')).includes('جنزور — 30 د.ل'), await optTexts('#czc'));
-  await page.selectOption('#czc', 'طرابلس'); await page.selectOption('#cz', 'center');
-  check('store form: centre now costs 18', /18/.test(await feeText()), await feeText());
+  const t2 = await optTexts('#cz');
+  check('store form: Tripoli now has 48 areas, with the new one and the new price', t2.length === 48 && t2.includes('النجيلة — 20 د.ل') && t2.includes('المدينة القديمة — 18 د.ل'), [t2.length]);
+  check('store form: a single-area city shows its price in the city box', (await optTexts('#czc')).includes('بنغازي — 30 د.ل'), await optTexts('#czc'));
+  await page.selectOption('#czc', 'طرابلس'); await page.selectOption('#cz', OLD);
+  check('store form: المدينة القديمة now costs 18', /18/.test(await feeText()), await feeText());
   await logout();
 
   // 7. admin: new order and edit both use the two boxes
   await login('admin', 'admin123');
   await tab('الطلبات');
   await page.click('button:has-text("طلب جديد لمتجر")'); await page.waitForSelector('#ac');
-  check('admin new order: all cities listed, Tripoli opens with its areas', (await optVals('#azc')).length === 61 && (await areaHidden('az')) === false && (await optVals('#az')).length === 3, [(await optVals('#azc')).length, await optVals('#az')]);
+  check('admin new order: all cities listed, Tripoli opens with its areas', (await optVals('#azc')).length === 61 && (await areaHidden('az')) === false && (await optVals('#az')).length === 48, [(await optVals('#azc')).length, await optVals('#az')]);
   await page.selectOption('#azc', 'مصراتة');
   check('admin new order: Misrata hides the area box, zone x1', (await areaHidden('az')) === true && (await page.inputValue('#az')) === 'x1', await page.inputValue('#az'));
   await page.selectOption('#azc', 'الزاوية');
@@ -123,13 +128,14 @@ const FILE = 'file://' + process.argv[2];
     await p2.goto(FILE);
     await p2.evaluate(() => {
       const old = seed();
-      old.zones = [old.zones[0], old.zones[1], { id: 'x2', name: 'الزاوية', city: 'الزاوية', fee: 35 }];
+      old.zones = [{ id: 'center', name: 'وسط البلاد', city: 'طرابلس', fee: 15 }, { id: 'sub', name: 'ضواحي طرابلس', city: 'طرابلس', fee: 25 }, { id: 'x2', name: 'الزاوية', city: 'الزاوية', fee: 35 }];
       delete old.zv;
       localStorage.setItem('af_v1', JSON.stringify(old));
     });
     await p2.reload(); await p2.waitForTimeout(150);
     let t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
-    check('old zone list: PDF towns added, Zawiya at 20, version stamped', t.zv === 2 && t.zones.length > 50 && t.zones.find(z => z.id === 'x2').fee === 20, [t.zv, t.zones.length, t.zones.find(z => z.id === 'x2').fee]);
+    check('old zone list: the two old Tripoli blocks are gone, the 47 areas are in', !t.zones.some(z => z.id === 'center' || z.id === 'sub') && t.zones.filter(z => z.city === 'طرابلس').length === 47, t.zones.filter(z => z.city === 'طرابلس').length);
+    check('old zone list: PDF towns added, Zawiya at 20, version stamped', t.zv === 3 && t.zones.length > 50 && t.zones.find(z => z.id === 'x2').fee === 20, [t.zv, t.zones.length, t.zones.find(z => z.id === 'x2').fee]);
     await p2.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('af_v1'));
       d.zones = d.zones.filter(z => z.name !== 'هراوة');
@@ -138,6 +144,16 @@ const FILE = 'file://' + process.argv[2];
     await p2.reload(); await p2.waitForTimeout(150);
     t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
     check('a deleted PDF town stays deleted after reload', !t.zones.some(z => z.name === 'هراوة'), t.zones.length);
+    // a version-2 list where the admin already typed a Tripoli area: kept at its price, not added twice
+    await p2.evaluate(() => {
+      const d = seed(); d.zv = 2;
+      d.zones = [{ id: 'center', name: 'وسط البلاد', city: 'طرابلس', fee: 15 }, { id: 'x99', name: 'جنزور', city: 'طرابلس', fee: 30 }].concat(d.zones.filter(z => z.city !== 'طرابلس'));
+      localStorage.setItem('af_v1', JSON.stringify(d));
+    });
+    await p2.reload(); await p2.waitForTimeout(150);
+    t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
+    const jz = t.zones.filter(z => z.name === 'جنزور');
+    check('v2 list: an area the admin already has keeps its price and is not doubled', jz.length === 1 && jz[0].fee === 30 && jz[0].id === 'x99' && t.zones.filter(z => z.city === 'طرابلس').length === 47 && !t.zones.some(z => z.id === 'center'), [jz, t.zones.filter(z => z.city === 'طرابلس').length]);
     check('old zone list: no page errors', errs2.length === 0, errs2);
     await ctx2.close();
   }
@@ -154,7 +170,7 @@ const FILE = 'file://' + process.argv[2];
     const S3 = () => p3.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
     let d = await S3();
     const zd = d.zones.find(z => z.name === 'درج'), zg = d.zones.find(z => z.name === 'غدامس');
-    check('upgrade: Daraj and Ghadames get a fixed 20 share, prices kept', d.zv === 2 && zd.oc === 20 && zg.oc === 20 && zd.fee === 35, [d.zv, zd, zg]);
+    check('upgrade: Daraj and Ghadames get a fixed 20 share, prices kept', d.zv === 3 && zd.oc === 20 && zg.oc === 20 && zd.fee === 35, [d.zv, zd, zg]);
     check('upgrade: other towns have no fixed share', d.zones.filter(z => z.oc != null).length === 2);
     const lg3 = async (u, pw) => { await p3.fill('#lu', u); await p3.fill('#lp', pw); await p3.click('.lform button[type=submit]'); await p3.waitForSelector('nav.nav'); };
     const out3 = async () => { await p3.click('button.me'); await p3.click('.sheet button:has-text("تسجيل الخروج")'); await p3.waitForSelector('.lform'); };

@@ -82,9 +82,9 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await page.waitForTimeout(400);
     const s = await F(page);
     const cfg = s.docs['meta/config'];
-    check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 2 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined && cfg.fees.center === 15, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2, cfg.fees.center]);
+    check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 3 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2]);
     check('S1b Daraj and Ghadames carry the fixed 20 office share', cfg && cfg.zones.find(z => z.name === 'درج').oc === 20 && cfg.zones.find(z => z.name === 'غدامس').oc === 20);
-    check('S1b config keeps the Tripoli zones', cfg && cfg.zones.some(z => z.id === 'center') && cfg.zones.some(z => z.id === 'sub'));
+    check('S1b Tripoli is split into its 47 areas, the two old blocks are gone', cfg && !cfg.zones.some(z => z.id === 'center' || z.id === 'sub') && cfg.fees.center === undefined && cfg.zones.filter(z => z.city === 'طرابلس').length === 47, cfg && cfg.zones.filter(z => z.city === 'طرابلس').length);
     check('S1b no page errors', page.errs.length === 0, page.errs);
     await ctx.close();
   }
@@ -226,7 +226,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     const z = s.docs['meta/config'].zones, cf = s.docs['meta/config'].fees;
     check('S9c list restored in the database', z.length >= 61, z.length);
     check('S9d a zone known only from orders comes back at its last fee, without the size surcharge', z.some(q => q.id === 'x123' && q.name === 'جنزور' && q.fee === 18) && cf.x123 === 18, z.find(q => q.id === 'x123'));
-    check('S9e a built-in zone takes the fee last charged on it', z.find(q => q.id === 'center').fee === 17 && cf.center === 17);
+    check('S9e the old Tripoli blocks are not brought back from old orders; the 47 areas are', !z.some(q => q.id === 'center') && cf.center === undefined && z.filter(q => q.city === 'طرابلس').length === 47);
     check('S9f prices tab lists the zones again', (await page.locator('.zc').count()) >= 61 && (await page.locator('button:has-text("استرجاع الأسعار")').count()) === 0);
     check('S9g no page errors', page.errs.length === 0, page.errs);
     await ctx.close();
