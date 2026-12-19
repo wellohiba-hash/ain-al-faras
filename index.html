@@ -142,6 +142,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 .urow .amt{font-variant-numeric:tabular-nums;white-space:nowrap}
 .why{font-size:13px;font-weight:600;color:var(--warn-fg);background:var(--warn-bg);border-radius:10px;padding:6px 10px}
 .zc-h .oc{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:3px 0 0;text-align:right;white-space:nowrap}.zc-h .oc.fx{color:var(--accent)}.zc-h .oc:hover{color:var(--accent)}
+.urow .nsb{display:grid;justify-items:start;gap:2px;text-align:start;flex:1;min-width:0;padding:0;background:none;border:0;font:inherit;color:inherit;cursor:pointer}.nsb .mu{white-space:normal;overflow:visible;text-overflow:clip}.urow.on{background:var(--accent-soft);border-radius:10px;padding-inline:8px}
+.nsl{display:block;font-size:13px;font-weight:600;color:var(--accent);padding:2px 0 0;text-align:start}
 .noph{color:var(--bad);font-weight:700;font-size:13px;white-space:nowrap}
 .phreq{border:1.5px solid var(--bad)}
 .phreq .ct{display:flex;align-items:center;gap:6px;color:var(--bad)}
@@ -383,7 +385,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261219.1630';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261219.1745';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -607,7 +609,7 @@ function login(){var u=document.getElementById('lu').value.trim(),p=document.get
   U=x;autoClose();try{localStorage.setItem('af_u',x.u)}catch(e){}
   T=home(x.role);Q='';F='';ENTER=1;render();window.scrollTo(0,0)}
 function out(){closeSheet();if(CLOUD){try{localStorage.removeItem('af_t')}catch(e){}FA.signOut();return}U=null;try{localStorage.removeItem('af_u');localStorage.removeItem('af_t')}catch(e){}render()}
-function tab(t){T=t;Q='';F='';DF='';AV='';ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
+function tab(t){T=t;Q='';F='';DF='';AV='';SF='';ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
 function setF(k){F=k;render()}
 function addOrder(){var f=function(i){return document.getElementById(i).value.trim()};
   newOrder(U.u,{cust:f('cn'),phone:f('cp'),addr:f('ca'),map:f('cm'),note:f('cno'),zone:f('cz'),cod:f('cc')})}
@@ -838,8 +840,8 @@ function chgPw(){var a=document.getElementById('pw0').value,b=document.getElemen
 /* search ignores diacritics and the alef/ta-marbuta spelling differences; it matches the order's city and area too */
 function normAr(v){return String(v==null?'':v).toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function ocity(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?zcity(z):(o.zname||'')}
-var DF='',AV='';
-function match(o){var q=normAr(Q);if(U&&U.role=='admin'){if(T=='arch'?!(AV=='dl'?o.status=='delivered':doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false}return (!F||(F=='ret'?backWait(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
+var DF='',AV='',SF='';
+function match(o){var q=normAr(Q);if(U&&U.role=='admin'){if(T=='arch'?!(AV=='dl'?o.status=='delivered':AV=='ns'?(sDue(o)&&(!SF||o.store==SF)):doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false}return (!F||(F=='ret'?backWait(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
 function drvFilter(){return '<select aria-label="فلترة حسب المندوب" onchange="DF=this.value;render()"><option value="">كل المندوبين</option>'+S.users.filter(function(u){return u.role=='driver'}).map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>'}
 function refList(){var el=document.getElementById('ol');if(el)el.innerHTML=listHtml()}
 
@@ -1026,7 +1028,7 @@ function unsetSec(){var l=S.orders.filter(function(o){return o.status=='delivere
 function dueSec(){var rows=[];
   S.users.forEach(function(a){if(a.role=='admin')return;var dv=a.role=='driver',l=S.orders.filter(function(o){return dv?(o.driver==a.u&&dDue(o)):(o.store==a.u&&sDue(o))});if(!l.length)return;
     var net=r2(dv?dNet(l):sNet(l)),rec=dv==(net>=0);
-    rows.push('<div class="urow"><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' · الطلبات: '+l.length+' · '+(rec?'يسلّم للمكتب':'يستلم من المكتب')+'</span></div><b class="amt">'+fm(Math.abs(net))+'</b><button type="button" class="btn sm pri" data-r="'+a.role+'" data-u="'+esc(a.u)+'" onclick="settle(this.dataset.r,this.dataset.u)">تسوية</button></div>')});
+    rows.push('<div class="urow"><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' · الطلبات: '+l.length+' · '+(rec?'يسلّم للمكتب':'يستلم من المكتب')+'</span>'+(dv?'':'<button type="button" class="lnk nsl" data-u="'+esc(a.u)+'" onclick="goNs(this.dataset.u)">عرض الطلبيات</button>')+'</div><b class="amt">'+fm(Math.abs(net))+'</b><button type="button" class="btn sm pri" data-r="'+a.role+'" data-u="'+esc(a.u)+'" onclick="settle(this.dataset.r,this.dataset.u)">تسوية</button></div>')});
   return sec('حسابات بانتظار التسوية',rows.length?rows.join(''):'<p class="mu">كل الحسابات مسوّاة، لا توجد مبالغ معلّقة.</p>')}
 function finD(){
   var m=S.orders.filter(function(o){return o.driver==U.u}),due=m.filter(dDue),net=r2(dNet(due)),dl=m.filter(function(o){return o.status=='delivered'}),
@@ -1095,18 +1097,32 @@ function vAdmin(){
     '<section class="card"><h2 class="ct">إضافة منطقة أو مدينة</h2><div class="g2"><div class="f"><label for="zn">الاسم</label><input id="zn" placeholder="مثال: جنزور أو طريق المطار"></div><div class="f"><label for="zcy">تابعة لمدينة (اختياري)</label><input id="zcy" list="zcl" placeholder="فارغ = مدينة مستقلة"><datalist id="zcl">'+cityList().map(function(k){return '<option value="'+esc(k)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
   var back='<button type="button" class="btn sm ghost" style="margin-bottom:6px;width:auto;display:inline-flex" onclick="openArch(\'\')"><span style="display:inline-flex;transform:scaleX(-1)">'+ic('chev',16)+'</span>رجوع للأرشيف</button>';
   if(AV=='dl'||AV=='ret')return back+pg(AV=='dl'?'الطلبيات المسلّمة':'الرواجع',AV=='dl'?'كل الطلبيات اللي تسلّمت للزبائن هذا الشهر':'الرواجع والطلبيات الملغية اللي رجعت للمتاجر هذا الشهر')+'<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>';
+  if(AV=='ns')return back+pg('بدون تسوية مع المتجر','طلبيات تسلّمت للزبائن، وفلوسها مازالت ما تسلّمتش للمتجر')+nsHtml();
   if(AV=='rep')return back+pg('تقارير الأشهر','تقرير كل شهر مغلق')+(S.archive.length?S.archive.map(function(a){
     return '<section class="card"><div class="oc-h"><h2 class="ct" style="margin:0">تقرير '+esc(pl(a.label))+'</h2><span class="mu">أُغلق '+esc(a.date)+'</span></div><div class="kv">'+
     [['الطلبات المنتهية',a.total],['تم التسليم',a.delivered],['ملغاة',a.cancelled||0],['المحصّل من الزبائن',fm(a.cod||0)],['رواجع',a.returned!=null?a.returned:(a.failed||0)],['رسوم التوصيل',fm(a.fees)],['عمولة المكتب',fm(a.comm)],['مستحقات المندوبين',fm(a.drv)]].map(function(k){return '<div><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join('')+'</div>'+
       (a.dp&&Object.keys(a.dp).length?'<p class="mu" style="margin-top:10px">المندوبون: '+Object.keys(a.dp).map(function(k){var x=a.dp[k],t=x.dl+x.rt;return esc(x.n)+' '+x.dl+' تسليم و'+x.rt+' راجع'+(t?' ('+Math.round(x.dl*100/t)+'%)':'')}).join(' · ')+'</p>':'')+'</section>'}).join(''):
     '<section class="card">'+empty('archive','لا توجد تقارير بعد','يُنشأ التقرير تلقائياً عند إغلاق الشهر.')+'</section>');
-  var nd=S.orders.filter(function(o){return o.status=='delivered'}),nu=nd.filter(function(o){return !hasC(o)}).length,nr=S.orders.filter(doneRet).length,
+  var nd=S.orders.filter(function(o){return o.status=='delivered'}),nu=nd.filter(function(o){return !hasC(o)}).length,nr=S.orders.filter(doneRet).length,ns=S.orders.filter(sDue),
+      nsS=Object.keys(ns.reduce(function(m,o){m[o.store]=1;return m},{})).length,
       item=function(v,icn,t,n,sub){return '<button type="button" class="card amenu" onclick="openArch(\''+v+'\')"><span class="am-i">'+ic(icn,22)+'</span><span class="am-t"><b>'+t+'</b><span class="mu">'+sub+'</span></span><b class="am-n">'+n+'</b><span style="display:inline-flex;color:var(--ink-2)">'+ic('chev',18)+'</span></button>'};
   return pg('الأرشيف','الطلبيات المنتهية هذا الشهر، وتقارير الأشهر المغلقة')+
     item('dl','check','الطلبيات المسلّمة',nd.length,nu?'منها '+nu+' بدون عمولة محددة':'تم تسليمها للزبائن')+
+    item('ns','wallet','بدون تسوية مع المتجر',ns.length,ns.length?nsS+' متجر · للمتاجر '+fm(r2(sNet(ns))):'كل المسلّمة متسوّية')+
     item('ret','store','الرواجع',nr,'رجعت للمتاجر')+
     item('rep','archive','تقارير الأشهر',S.archive.length,'ملخص كل شهر مغلق')}
-function openArch(v){AV=v;Q='';render();window.scrollTo(0,0)}
+function openArch(v){AV=v;Q='';SF='';render();window.scrollTo(0,0)}
+/* from المالية: straight to one store's delivered orders that are not settled yet */
+function goNs(u){tab('arch');AV='ns';SF=u||'';render()}
+/* delivered, not yet settled with the store: one row per store (amount and a settle button), then the orders */
+function nsHtml(){var by={},l=S.orders.filter(sDue);l.forEach(function(o){(by[o.store]=by[o.store]||[]).push(o)});var ks=Object.keys(by);if(SF&&!by[SF])SF='';
+  if(!ks.length)return '<section class="card">'+empty('wallet','كل الطلبيات المسلّمة متسوّية','ما فيش طلبية تسلّمت للزبون وما انعملتلهاش تسوية مع المتجر.')+'</section>';
+  var tot=r2(sNet(l));
+  return '<section class="card"><div class="oc-h"><h2 class="ct" style="margin:0">حسب المتجر</h2><span class="mu">'+l.length+' طلبية · للمتاجر '+fm(tot)+'</span></div>'+
+    ks.map(function(k){var a=by[k],net=r2(sNet(a));return '<div class="urow'+(SF==k?' on':'')+'"><button type="button" class="ut lnk nsb" data-u="'+esc(k)+'" onclick="SF=SF==this.dataset.u?\'\':this.dataset.u;render()"><b>'+esc(un(k))+'</b><span class="mu">'+a.length+' طلبية · أقدمها '+dmy(ymdv(Math.min.apply(null,a.map(function(o){return o.ts||0}))))+'</span></button><b class="amt">'+fm(Math.abs(net))+'</b><button type="button" class="btn sm pri" data-u="'+esc(k)+'" onclick="settle(\'store\',this.dataset.u)">تسوية</button></div>'}).join('')+
+    '<p class="mu" style="margin-top:8px">المبلغ هو اللي يستلمه المتجر: المحصّل من الزبون ناقص رسوم التوصيل.</p></section>'+
+    (SF?'<div class="row" style="margin:4px 0 10px;align-items:center;gap:8px"><span class="chip">'+esc(un(SF))+'</span><button type="button" class="btn sm ghost" onclick="SF=\'\';render()">كل المتاجر</button></div>':'')+
+    '<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>'}
 function vStore(){
   if(T=='fin')return pg('المالية','كشف '+pl(S.period))+finS();
   if(T=='mine'){var base=S.orders.filter(function(o){return o.store==U.u});return pg('طلباتي','اضغط على اسم الزبون لعرض مسار الطلب')+'<div class="tools">'+chips(base)+search()+'<div class="row"><button type="button" class="btn sm" onclick="printSheet(\'labels\')">'+ic('print',16)+'طباعة البوالص</button></div></div><div id="ol">'+listHtml()+'</div>'}
