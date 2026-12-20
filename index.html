@@ -396,7 +396,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261220.2010';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261220.2210';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -464,9 +464,9 @@ function fmtT(t){if(!t)return '';var d=new Date(t),n=new Date(),p=function(x){re
   return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+hm}
 /* the company's delivery price list (PDF): one zone per town, priced as printed.
    Towns with no price on the PDF are not listed here yet. */
-var ZV=4;
+var ZV=5;
 /* towns the office priced in Dec 2026: one fee per group, as the price list groups them */
-var EXZ=[[25,'بنغازي','اجدابيا','البريقة','بشر','رأس لانوف'],[30,'غريان','الأصابعة','أولاد محمود','كاباو','طمزين'],[20,'زليتن','الخمس','قصر خيار']];
+var EXZ=[[30,'بنغازي','اجدابيا','البريقة','بشر','رأس لانوف'],[30,'غريان','الأصابعة','أولاد محمود','كاباو','طمزين'],[20,'زليتن','الخمس','قصر خيار']];
 function exZones(){var r=[],n=0;EXZ.forEach(function(g){g.slice(1).forEach(function(a){r.push({id:'e'+(++n),name:a,city:a,fee:g[0]})})});return r}
 /* Tripoli areas and their delivery fees (د.ل): the city centre 10, the middle districts 15, the edges 20, the far outskirts 25.
    Starting prices set from the 10–25 range on the price list and what Tripoli couriers charge; the admin edits them in the prices tab. */
@@ -500,6 +500,8 @@ function zonesUpgrade(){var v=S.zv||0;if(!S.zones.length)return;/* an empty list
   /* v4: Benghazi, Gharyan and Zliten groups get their fees, Misrata goes to 20 */
   if(v<4){var by={};S.zones.forEach(function(z){by[normAr(z.name)]=z});
     [{id:'x1',name:'مصراتة',city:'مصراتة',fee:20}].concat(exZones()).forEach(function(z){var q=by[normAr(z.name)];if(q)q.fee=z.fee;else S.zones.push(z)})}
+  /* v5: the Benghazi group is 30, not 25 */
+  if(v>=4&&v<5){var bz={};EXZ[0].slice(1).forEach(function(n){bz[normAr(n)]=1});S.zones.forEach(function(z){if(bz[normAr(z.name)])z.fee=EXZ[0][0]})}
   S.zv=ZV}
 function seed(){return{users:[
 {u:'admin',p:'admin123',role:'admin',name:'مدير النظام'},

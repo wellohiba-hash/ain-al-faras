@@ -92,7 +92,7 @@ const FILE = 'file://' + process.argv[2];
   await tab('طلب جديد');
   const t2 = await optTexts('#cz');
   check('store form: Tripoli now has 48 areas, with the new one and the new price', t2.length === 48 && t2.includes('النجيلة — 20 د.ل') && t2.includes('المدينة القديمة — 18 د.ل'), [t2.length]);
-  check('store form: a single-area city shows its price in the city box', (await optTexts('#czc')).includes('الكفرة الجديدة — 30 د.ل') && (await optTexts('#czc')).includes('غريان — 30 د.ل') && (await optTexts('#czc')).includes('اجدابيا — 25 د.ل'), await optTexts('#czc'));
+  check('store form: a single-area city shows its price in the city box', (await optTexts('#czc')).includes('الكفرة الجديدة — 30 د.ل') && (await optTexts('#czc')).includes('غريان — 30 د.ل') && (await optTexts('#czc')).includes('اجدابيا — 30 د.ل'), await optTexts('#czc'));
   await page.selectOption('#czc', 'طرابلس'); await page.selectOption('#cz', OLD);
   check('store form: المدينة القديمة now costs 18', /18/.test(await feeText()), await feeText());
   await logout();
@@ -135,7 +135,7 @@ const FILE = 'file://' + process.argv[2];
     await p2.reload(); await p2.waitForTimeout(150);
     let t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
     check('old zone list: the two old Tripoli blocks are gone, the 47 areas are in', !t.zones.some(z => z.id === 'center' || z.id === 'sub') && t.zones.filter(z => z.city === 'طرابلس').length === 47, t.zones.filter(z => z.city === 'طرابلس').length);
-    check('old zone list: PDF towns added, Zawiya at 20, version stamped', t.zv === 4 && t.zones.length > 50 && t.zones.find(z => z.id === 'x2').fee === 20, [t.zv, t.zones.length, t.zones.find(z => z.id === 'x2').fee]);
+    check('old zone list: PDF towns added, Zawiya at 20, version stamped', t.zv === 5 && t.zones.length > 50 && t.zones.find(z => z.id === 'x2').fee === 20, [t.zv, t.zones.length, t.zones.find(z => z.id === 'x2').fee]);
     await p2.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('af_v1'));
       d.zones = d.zones.filter(z => z.name !== 'هراوة');
@@ -162,8 +162,18 @@ const FILE = 'file://' + process.argv[2];
     await p2.reload(); await p2.waitForTimeout(150);
     t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
     const fz = n => t.zones.filter(z => z.name === n);
-    check('v3 list: Misrata goes to 20, the three groups get their fees', t.zv === 4 && fz('مصراتة')[0].fee === 20 && fz('غريان')[0].fee === 30 && fz('كاباو')[0].fee === 30 && fz('زليتن')[0].fee === 20 && fz('قصر خيار')[0].fee === 20 && fz('اجدابيا')[0].fee === 25, [fz('مصراتة'), fz('غريان')]);
-    check('v3 list: a Benghazi the admin typed takes 25 and is not doubled', fz('بنغازي').length === 1 && fz('بنغازي')[0].id === 'x77' && fz('بنغازي')[0].fee === 25, fz('بنغازي'));
+    check('v3 list: Misrata goes to 20, the three groups get their fees', t.zv === 5 && fz('مصراتة')[0].fee === 20 && fz('غريان')[0].fee === 30 && fz('كاباو')[0].fee === 30 && fz('زليتن')[0].fee === 20 && fz('قصر خيار')[0].fee === 20 && fz('اجدابيا')[0].fee === 30, [fz('مصراتة'), fz('غريان')]);
+    check('v3 list: a Benghazi the admin typed takes 30 and is not doubled', fz('بنغازي').length === 1 && fz('بنغازي')[0].id === 'x77' && fz('بنغازي')[0].fee === 30, fz('بنغازي'));
+    // a v4 list (Benghazi group at 25, the admin set Misrata to 22): the group goes to 30, nothing else changes
+    await p2.evaluate(() => {
+      const d = seed(); d.zv = 4;
+      d.zones.forEach(z => { if (['بنغازي', 'اجدابيا', 'البريقة', 'بشر', 'رأس لانوف'].includes(z.name)) z.fee = 25; if (z.name === 'مصراتة') z.fee = 22; });
+      localStorage.setItem('af_v1', JSON.stringify(d));
+    });
+    await p2.reload(); await p2.waitForTimeout(150);
+    t = await p2.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
+    const g5 = ['بنغازي', 'اجدابيا', 'البريقة', 'بشر', 'رأس لانوف'].map(n => t.zones.find(z => z.name === n).fee);
+    check('v4 list: the Benghazi group goes to 30, other prices kept', t.zv === 5 && g5.every(f => f === 30) && t.zones.find(z => z.name === 'مصراتة').fee === 22 && t.zones.find(z => z.name === 'غريان').fee === 30, [t.zv, g5]);
     check('old zone list: no page errors', errs2.length === 0, errs2);
     await ctx2.close();
   }
@@ -180,7 +190,7 @@ const FILE = 'file://' + process.argv[2];
     const S3 = () => p3.evaluate(() => JSON.parse(localStorage.getItem('af_v1')));
     let d = await S3();
     const zd = d.zones.find(z => z.name === 'درج'), zg = d.zones.find(z => z.name === 'غدامس');
-    check('upgrade: Daraj and Ghadames get a fixed 20 share, prices kept', d.zv === 4 && zd.oc === 20 && zg.oc === 20 && zd.fee === 35, [d.zv, zd, zg]);
+    check('upgrade: Daraj and Ghadames get a fixed 20 share, prices kept', d.zv === 5 && zd.oc === 20 && zg.oc === 20 && zd.fee === 35, [d.zv, zd, zg]);
     check('upgrade: other towns have no fixed share', d.zones.filter(z => z.oc != null).length === 2);
     const lg3 = async (u, pw) => { await p3.fill('#lu', u); await p3.fill('#lp', pw); await p3.click('.lform button[type=submit]'); await p3.waitForSelector('nav.nav'); };
     const out3 = async () => { await p3.click('button.me'); await p3.click('.sheet button:has-text("تسجيل الخروج")'); await p3.waitForSelector('.lform'); };
