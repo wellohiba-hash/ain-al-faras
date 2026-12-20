@@ -141,11 +141,11 @@ const FILE = 'file://' + process.argv[2];
   await page.click('.sheet button:has-text("تعديل")'); await page.waitForSelector('#e4c');
   await page.selectOption('#e4c', 'مصراتة'); await page.click('.sheet button:has-text("حفظ التعديل")'); await page.waitForTimeout(150);
   big = await byId('AF-1004');
-  check('zone change keeps the surcharge on top of the new price (45 + 10)', big.fee === 55 && big.extra === 10 && big.comm === null, [big.fee, big.extra, big.comm]);
+  check('zone change keeps the surcharge on top of the new price (Misrata 20 + 10)', big.fee === 30 && big.extra === 10 && big.comm === null, [big.fee, big.extra, big.comm]);
   await openSheet('AF-1004');
   await page.fill('#exx', '0'); await page.click('.sheet button[onclick^="setExtra"]'); await page.waitForTimeout(150);
   big = await byId('AF-1004');
-  check('surcharge 0 removes it (fee back to 45)', big.fee === 45 && big.extra === 0, [big.fee, big.extra]);
+  check('surcharge 0 removes it (fee back to 20)', big.fee === 20 && big.extra === 0, [big.fee, big.extra]);
   await logout();
 
   // 9. a request can be cancelled and restored to the requests

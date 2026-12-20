@@ -5,7 +5,7 @@
   var DBS = {}, CACHE = {}, ACC = {}, LISTEN = [], uidN = 0, DEF_AUTH = null, DEF_DB = null;
   var SENT = { __del: true };
   var opts = { oldRules: false };
-  window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [] };
+  window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [], reads: {}, readTotal: 0 };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   Object.keys(SEED.docs || {}).forEach(function (p) { DBS[p] = clone(SEED.docs[p]); });
   Object.keys(SEED.cache || {}).forEach(function (p) { CACHE[p] = clone(SEED.cache[p]); });
@@ -23,9 +23,10 @@
     var u = cur(); if (!u || prefix(u.email) !== 'admin.1') return false;
     return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
   }
-  function canRead() { return ok(); }
+  function canRead(p) { if (String(p || '').indexOf('backups') === 0) return isAdmin(); return ok(); }
   function canWrite(path, data, kind) {
     if (opts.oldRules) return isAdmin();
+    if (opts.noBackups && String(path).indexOf('backups/') === 0) return false;
     // a store or driver may change only its own phone number
     if (kind === 'update' && ok() && path === 'users/' + me(cur().email) && data && Object.keys(data).join() === 'ph' && typeof data.ph === 'string' && data.ph.length >= 9 && data.ph.length <= 20) return true;
     if (path === 'logins/admin' && cur() && prefix(cur().email) === 'admin.1') return true;
@@ -118,6 +119,7 @@
     return rows;
   };
   Query.prototype._snap = function () {
+    if (this.name === 'orders') { var key = this.cons.map(function (c) { return c[0] + '=' + c[2]; }).join('&'); var n = this._rows().length; window.__fake.reads[key] = (window.__fake.reads[key] || 0) + n; window.__fake.readTotal += n; }
     return { docs: this._rows().map(function (r) { return { id: r.id, data: function () { return clone(r.data); } }; }), metadata: { fromCache: false } };
   };
   Query.prototype.get = function () { if (!canRead(this.name)) return Promise.reject(denied()); return Promise.resolve(this._snap()); };
