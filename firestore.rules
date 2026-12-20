@@ -99,5 +99,10 @@ service cloud.firestore {
     match /archive/{id} {
       allow read, write: if isAdmin();
     }
+
+    // automatic backups: the price list daily, the whole month weekly (admin only)
+    match /backups/{id} {
+      allow read, write: if isAdmin();
+    }
   }
 }

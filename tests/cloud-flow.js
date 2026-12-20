@@ -82,7 +82,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await page.waitForTimeout(400);
     const s = await F(page);
     const cfg = s.docs['meta/config'];
-    check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 3 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2]);
+    check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 4 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2]);
     check('S1b Daraj and Ghadames carry the fixed 20 office share', cfg && cfg.zones.find(z => z.name === 'درج').oc === 20 && cfg.zones.find(z => z.name === 'غدامس').oc === 20);
     check('S1b Tripoli is split into its 47 areas, the two old blocks are gone', cfg && !cfg.zones.some(z => z.id === 'center' || z.id === 'sub') && cfg.fees.center === undefined && cfg.zones.filter(z => z.city === 'طرابلس').length === 47, cfg && cfg.zones.filter(z => z.city === 'طرابلس').length);
     check('S1b no page errors', page.errs.length === 0, page.errs);
@@ -241,6 +241,68 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     const s = await F(page);
     check('S10 missing config is recreated with the prices', s.docs['meta/config'] && s.docs['meta/config'].zones.length >= 61, s.docs['meta/config'] && s.docs['meta/config'].zones.length);
     await ctx.close();
+  }
+
+  // S11: finished orders leave the admin's live list (fewer reads), load only where needed; automatic backups
+  {
+    const T0 = Date.now() - 864e5, SP = T0 + 5000, DP = T0 + 6000;
+    const ord = (id, x) => Object.assign({ id, store: 'store1', cust: 'زبون ' + id, phone: '0915550000', addr: 'طرابلس', map: '', note: '', zone: 'center', zname: 'وسط البلاد', cod: 100, fee: 15, comm: 5, drv: 10, status: 'delivered', driver: 'driver1', ar: '', ts: T0, log: [{ s: 'created', t: T0 }] }, x);
+    const docs = {
+      'orders/AF-2001': ord('AF-2001', { sp: SP, dp: DP }),
+      'orders/AF-2002': ord('AF-2002', { sp: SP - 100, dp: DP - 100, ar: 'd' }),
+      'orders/AF-2003': ord('AF-2003', { status: 'out' }),
+      'orders/AF-2004': ord('AF-2004', { status: 'returned', ar: 'd', comm: null, drv: null }),
+      'orders/AF-2005': ord('AF-2005', { dp: DP }),
+      'setl/s1': { k: 's1', t: SP, role: 'store', u: 'store1', name: 'متجر النور', amt: 85, n: 1 }
+    };
+    const { ctx, page } = await newPage(browser, baseSeed({ docs }));
+    await login(page, 'admin', 'secret123');
+    await page.waitForTimeout(500);
+    let s = await F(page);
+    const rd = await page.evaluate(() => Object.assign({}, window.__fake.reads));
+    check('S11a admin opening the orders tab reads none of the finished orders', !rd['ar=d'] && rd['ar='] > 0, rd);
+    check('S11b a finished order is marked done and leaves the live list', s.docs['orders/AF-2001'].ar === 'd', s.docs['orders/AF-2001'].ar);
+    let ids = await page.evaluate(() => S.orders.map(o => o.id).filter(i => /^AF-2/.test(i)).sort());
+    check('S11c the admin holds only the open and unsettled orders', JSON.stringify(ids) === JSON.stringify(['AF-2003', 'AF-2005']), ids);
+    await page.click('nav.nav button:has-text("المالية")'); await page.waitForTimeout(500);
+    ids = await page.evaluate(() => S.orders.map(o => o.id).filter(i => /^AF-2/.test(i)).sort());
+    check('S11d المالية loads the finished orders too', JSON.stringify(ids) === JSON.stringify(['AF-2001', 'AF-2002', 'AF-2003', 'AF-2004', 'AF-2005']), ids);
+    const ndl = await page.evaluate(() => S.orders.filter(o => o.status === 'delivered').length);
+    check('S11e month figures count the finished deliveries', ndl >= 3 && (await page.locator('.tile:has-text("تم التسليم")').innerText()).includes(String(ndl)), [ndl, await page.locator('.tile:has-text("تم التسليم")').innerText()]);
+    await page.click('button[data-k="s1"]'); await page.click('#ay'); await page.waitForTimeout(500);
+    s = await F(page);
+    check('S11f undoing a settlement brings the order back to the live list', s.docs['orders/AF-2001'].ar === '' && s.docs['orders/AF-2001'].sp === undefined, [s.docs['orders/AF-2001'].ar, s.docs['orders/AF-2001'].sp]);
+    // automatic backups (ready() starts them 3 s after opening)
+    await page.waitForTimeout(3500);
+    s = await F(page);
+    const cfgB = Object.keys(s.docs).filter(k => /^backups\/cfg-\d\d$/.test(k)), fullB = Object.keys(s.docs).filter(k => /^backups\/full-\d$/.test(k));
+    check('S11g the price list is backed up', cfgB.length === 1 && s.docs[cfgB[0]].zones.length > 50, cfgB);
+    const allO = Object.keys(s.docs).filter(k => /^orders\//.test(k) && !s.docs[k].ar.startsWith('20')).length;
+    check('S11h the whole month is backed up, with every order', fullB.length === 1 && s.docs[fullB[0]].n === allO && s.docs[fullB[0] + '-0'].orders.length === allO && s.docs[fullB[0]].users.length === 3, fullB.map(k => s.docs[k].n));
+    check('S11i the time of the full backup is kept in the config', s.docs['meta/config'].bka > 0);
+    // restore the prices from the daily backup after they get damaged
+    await page.evaluate(() => { S.zones = S.zones.slice(0, 2); save(); }); await page.waitForTimeout(300);
+    await page.click('nav.nav button:has-text("المستخدمون")'); await page.waitForTimeout(300);
+    await page.click('button:has-text("النسخ التلقائية")'); await page.waitForSelector('#bkl .urow', { timeout: 4000 });
+    check('S11j the backups sheet lists the full and the price backups', (await page.locator('#bkl .urow').count()) === 2);
+    await page.click('#bkl button:has-text("استرجاع")'); await page.click('#ay'); await page.waitForTimeout(400);
+    s = await F(page);
+    check('S11k prices restored from the daily backup', s.docs['meta/config'].zones.length > 50, s.docs['meta/config'].zones.length);
+    check('S11l no page errors', page.errs.length === 0, page.errs);
+    await ctx.close();
+    // the store still sees its finished orders of the month
+    const st = await newPage(browser, baseSeed({ docs }));
+    await login(st.page, 'store1', 'store123'); await st.page.waitForTimeout(400);
+    const sids = await st.page.evaluate(() => S.orders.map(o => o.id).filter(i => /^AF-2/.test(i)).sort());
+    check('S11m the store sees its live and finished orders', JSON.stringify(sids) === JSON.stringify(['AF-2001', 'AF-2002', 'AF-2003', 'AF-2004', 'AF-2005']), sids);
+    await st.ctx.close();
+    // rules not published yet: backups fail quietly and the admin is told
+    const nb = await newPage(browser, baseSeed({ docs }));
+    await nb.page.evaluate(() => { window.__fake.opts.noBackups = true; });
+    await login(nb.page, 'admin', 'secret123'); await nb.page.waitForTimeout(3800);
+    await nb.page.click('nav.nav button:has-text("المستخدمون")'); await nb.page.waitForTimeout(300);
+    check('S11n backups blocked by old rules: a warning, no crash', (await nb.page.locator('text=النسخ التلقائية واقفة').count()) === 1 && nb.page.errs.length === 0, nb.page.errs);
+    await nb.ctx.close();
   }
 
   await browser.close();
