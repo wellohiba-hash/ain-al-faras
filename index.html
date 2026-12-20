@@ -154,6 +154,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 .zc-h .oc{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:3px 0 0;text-align:right;white-space:nowrap}.zc-h .oc.fx{color:var(--accent)}.zc-h .oc:hover{color:var(--accent)}
 .urow .nsb{display:grid;justify-items:start;gap:2px;text-align:start;flex:1;min-width:0;padding:0;background:none;border:0;font:inherit;color:inherit;cursor:pointer}.nsb .mu{white-space:normal;overflow:visible;text-overflow:clip}.urow.on{background:var(--accent-soft);border-radius:10px;padding-inline:8px}
 .nsl{display:block;font-size:13px;font-weight:600;color:var(--accent);padding:2px 0 0;text-align:start}
+.more{margin-top:12px}
 .noph{color:var(--bad);font-weight:700;font-size:13px;white-space:nowrap}
 .phreq{border:1.5px solid var(--bad)}
 .phreq .ct{display:flex;align-items:center;gap:6px;color:var(--bad)}
@@ -179,7 +180,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 
 /* order cards */
 .ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
-.oc{display:grid;gap:10px;padding:14px;cursor:pointer;transition:border-color .15s}
+.oc{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;cursor:pointer;transition:border-color .15s}
+.oc>*{min-width:0}.oc-w .lnk{min-width:0;text-align:start}.oc-w .lnk span{overflow-wrap:anywhere}.oc-w>.mu{flex:none}
 .oc:hover{border-color:var(--ink-2)}
 .oc-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .oc-w{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -396,7 +398,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261220.2215';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261220.2330';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -632,7 +634,7 @@ function login(){var u=document.getElementById('lu').value.trim(),p=document.get
   U=x;autoClose();try{localStorage.setItem('af_u',x.u)}catch(e){}
   T=home(x.role);Q='';F='';ENTER=1;render();window.scrollTo(0,0)}
 function out(){closeSheet();if(CLOUD){try{localStorage.removeItem('af_t')}catch(e){}FA.signOut();return}U=null;try{localStorage.removeItem('af_u');localStorage.removeItem('af_t')}catch(e){}render()}
-function tab(t){T=t;Q='';F='';DF='';AV='';SF='';ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
+function tab(t){T=t;Q='';F='';DF='';AV='';SF='';LIM=100;ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
 function setF(k){F=k;render()}
 function addOrder(){var f=function(i){return document.getElementById(i).value.trim()};
   newOrder(U.u,{cust:f('cn'),phone:f('cp'),addr:f('ca'),map:f('cm'),note:f('cno'),zone:f('cz'),cod:f('cc')})}
@@ -898,7 +900,7 @@ function chgPw(){var a=document.getElementById('pw0').value,b=document.getElemen
 /* search ignores diacritics and the alef/ta-marbuta spelling differences; it matches the order's city and area too */
 function normAr(v){return String(v==null?'':v).toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function ocity(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?zcity(z):(o.zname||'')}
-var DF='',AV='',SF='';
+var DF='',AV='',SF='',LIM=100;
 function match(o){var q=normAr(Q);if(U&&U.role=='admin'){if(T=='arch'?!(AV=='dl'?o.status=='delivered':AV=='ns'?(sDue(o)&&(!SF||o.store==SF)):doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false}return (!F||(F=='ret'?backWait(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
 function drvFilter(){return '<select aria-label="فلترة حسب المندوب" onchange="DF=this.value;render()"><option value="">كل المندوبين</option>'+S.users.filter(function(u){return u.role=='driver'}).map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>'}
 function refList(){var el=document.getElementById('ol');if(el)el.innerHTML=listHtml()}
@@ -1196,7 +1198,7 @@ function chips(base){var adm=U.role=='admin';if(adm)base=base.filter(function(o)
   return '<div class="chips">'+(adm?['','request','pending','out','ret']:['','request','pending','out','delivered','ret','cancelled']).map(function(k){
     var n=k=='ret'?base.filter(backWait).length:k?base.filter(function(o){return o.status==k}).length:base.length;
     return '<button type="button" class="chp'+(F==k?' on':'')+((((k=='request'||k=='pending')&&U.role=='admin')||k=='ret')&&n?' hot':'')+'" data-k="'+k+'" onclick="setF(this.dataset.k)">'+(k=='ret'?'الرواجع':k?ST[k]:'الكل')+' <b>'+n+'</b></button>'}).join('')+'</div>'}
-function search(){return '<div class="search">'+ic('search',18)+'<input id="q" type="search" placeholder="ابحث بالكود أو الزبون أو الهاتف أو المدينة" value="'+esc(Q)+'" oninput="Q=this.value;refList()" aria-label="بحث في الطلبات"></div>'}
+function search(){return '<div class="search">'+ic('search',18)+'<input id="q" type="search" placeholder="ابحث بالكود أو الزبون أو الهاتف أو المدينة" value="'+esc(Q)+'" oninput="Q=this.value;LIM=100;refList()" aria-label="بحث في الطلبات"></div>'}
 
 /* ---- order cards ---- */
 function oc(o,m){
@@ -1228,7 +1230,10 @@ function visList(){var base=U.role=='admin'?S.orders:S.orders.filter(function(o)
 function listHtml(){var list=visList();
   if(!list.length&&T=='arch')return empty('archive',Q?'لا توجد طلبات مطابقة':'لا توجد طلبيات هنا بعد',Q?'غيّر البحث لعرض نتائج أخرى.':'تظهر هنا الطلبيات المنتهية هذا الشهر.');
   if(!list.length){var any=Q||F;return empty('box',any?'لا توجد طلبات مطابقة':'لا توجد طلبات بعد',any?'غيّر البحث أو الحالة لعرض نتائج أخرى.':(U.role=='admin'?'تظهر هنا الطلبات لما تنشئها المتاجر.':'أنشئ أول طلب من تبويب «طلب جديد».'))}
-  return '<div class="ol">'+list.map(function(o){return oc(o,U.role=='admin'?'admin':'store')}).join('')+'</div>'}
+  /* long lists draw 100 cards at a time, so a phone stays quick with thousands of orders */
+  var more=list.length-LIM;
+  return '<div class="ol">'+list.slice(0,LIM).map(function(o){return oc(o,U.role=='admin'?'admin':'store')}).join('')+'</div>'+
+    (more>0?'<button type="button" class="btn block more" onclick="LIM+=100;refList()">عرض المزيد · باقي '+more+'</button>':'')}
 
 /* ---- finance ---- */
 function setlHtml(role,u){var adm=U.role=='admin',l=(S.setl||[]).filter(function(x){return (!role||x.role==role)&&(!u||x.u==u)}).slice(0,adm?12:6);if(!l.length)return '';
@@ -1323,7 +1328,7 @@ function vAdmin(){
     item('ns','wallet','بدون تسوية مع المتجر',ns.length,ns.length?nsS+' متجر · للمتاجر '+fm(r2(sNet(ns))):'كل المسلّمة متسوّية')+
     item('ret','store','الرواجع',nr,'رجعت للمتاجر')+
     item('rep','archive','تقارير الأشهر',S.archive.length,'ملخص كل شهر مغلق')}
-function openArch(v){AV=v;Q='';SF='';render();window.scrollTo(0,0)}
+function openArch(v){AV=v;Q='';SF='';LIM=100;render();window.scrollTo(0,0)}
 /* from المالية: straight to one store's delivered orders that are not settled yet */
 function goNs(u){tab('arch');AV='ns';SF=u||'';render()}
 /* delivered, not yet settled with the store: one row per store (amount and a settle button), then the orders */

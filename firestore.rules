@@ -28,10 +28,10 @@ service cloud.firestore {
     function storeOrderOk() {
       return storeFields() && request.resource.data.status == 'request';
     }
-    // the store never sets the office commission; only the admin types it. The store may only clear it (zone change).
+    // the store never sets the office commission; only the admin types it. The store clears it only when it moves the order to another zone.
     function commOk() {
-      return (request.resource.data.comm == null || request.resource.data.comm == resource.data.comm)
-        && (request.resource.data.drv == null || request.resource.data.drv == resource.data.drv);
+      return (request.resource.data.get('comm', null) == resource.data.get('comm', null) && request.resource.data.get('drv', null) == resource.data.get('drv', null))
+        || (request.resource.data.zone != resource.data.zone && request.resource.data.get('comm', null) == null && request.resource.data.get('drv', null) == null);
     }
 
     // username -> current sign-in number. Readable before sign-in so the app can build the sign-in email.

@@ -39,6 +39,25 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   check('finance link opens the store\'s unsettled orders', (await page.locator('h1').innerText()).includes('بدون تسوية') && JSON.stringify((await page.locator('#ol .oc').evaluateAll(a => a.map(e => e.dataset.oid))).sort()) === JSON.stringify(['AF-1003', 'AF-1006']));
   await page.click('.urow button:has-text("تسوية")'); await page.click('#ay'); await page.waitForTimeout(200);
   check('when all are settled, the view says so', (await page.locator('text=كل الطلبيات المسلّمة متسوّية').count()) === 1);
+  // long lists: 100 cards at a time, «عرض المزيد» adds 100, search still finds anything; a narrow phone never scrolls sideways
+  {
+    const q = await (await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'ar' })).newPage();
+    q.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
+    await q.goto(FILE);
+    await q.evaluate(() => { const d = seed(), now = Date.now(), z = d.zones[0]; d.orders = [];
+      for (let i = 0; i < 250; i++) d.orders.push({ id: 'AF-' + (1001 + i), store: 'store1', cust: 'زبون باسم طويل جداً جداً للتجربة رقم ' + i, phone: '0912345678', addr: 'طرابلس - شارع طويل جداً قرب المسجد والصيدلية والمدرسة', map: '', note: '', zone: z.id, zname: z.name, cod: 100, fee: 15, comm: 5, drv: 10, status: 'delivered', driver: 'driver1', ar: '', ts: now - i * 60000, log: [{ s: 'created', t: now - i * 60000 }] });
+      d.next = 1251; localStorage.setItem('af_v1', JSON.stringify(d)); });
+    await q.reload(); await q.fill('#lu', 'admin'); await q.fill('#lp', 'admin123'); await q.click('.lform button[type=submit]'); await q.waitForSelector('nav.nav');
+    await q.click('nav.nav button:has-text("الأرشيف")'); await q.click('.amenu:has-text("الطلبيات المسلّمة")'); await q.waitForTimeout(150);
+    const n1 = await q.locator('#ol .oc').count(), btn = await q.locator('button.more').innerText();
+    await q.click('button.more'); await q.waitForTimeout(100); const n2 = await q.locator('#ol .oc').count();
+    await q.fill('#q', 'رقم 249'); await q.waitForTimeout(150); const n3 = await q.locator('#ol .oc').count();
+    check('long lists show 100 at a time, with how many are left', n1 === 100 && btn.includes('150'), [n1, btn]);
+    check('«عرض المزيد» adds 100 more', n2 === 200, n2);
+    check('search still finds an order past the first 100', n3 === 1, n3);
+    const sw = await q.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    check('long names and addresses do not push a 360px screen sideways', sw[0] <= sw[1], sw);
+  }
   await browser.close();
   if (errors.length) { console.log(errors.join('\n')); console.log('UNSETTLED FAILED'); process.exit(1); }
   console.log('UNSETTLED PASSED'); process.exit(0);
