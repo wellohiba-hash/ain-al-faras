@@ -82,7 +82,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await page.waitForTimeout(400);
     const s = await F(page);
     const cfg = s.docs['meta/config'];
-    check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 4 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2]);
+    check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 5 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2]);
     check('S1b Daraj and Ghadames carry the fixed 20 office share', cfg && cfg.zones.find(z => z.name === 'درج').oc === 20 && cfg.zones.find(z => z.name === 'غدامس').oc === 20);
     check('S1b Tripoli is split into its 47 areas, the two old blocks are gone', cfg && !cfg.zones.some(z => z.id === 'center' || z.id === 'sub') && cfg.fees.center === undefined && cfg.zones.filter(z => z.city === 'طرابلس').length === 47, cfg && cfg.zones.filter(z => z.city === 'طرابلس').length);
     check('S1b no page errors', page.errs.length === 0, page.errs);
