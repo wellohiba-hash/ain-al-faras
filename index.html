@@ -403,7 +403,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261221.1830';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261221.1900';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -1150,8 +1150,8 @@ function printDriver(d,r){var l=S.orders.filter(function(o){var t=asgT(o);return
   var dl=l.filter(function(o){return o.status=='delivered'}),ot=l.filter(function(o){return o.status=='out'}),rt=l.filter(function(o){return ['failed','atoffice','returned'].indexOf(o.status)>=0}),
       sm=function(x){return x.reduce(function(a,o){return a+(+o.cod||0)},0)};
   printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>'+rlab(r)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
-    '<table><thead><tr><th>#</th><th>الكود</th><th>وقت الاستلام</th><th>الزبون</th><th>الهاتف</th><th>المدينة</th><th>التحصيل</th><th>الحالة</th></tr></thead><tbody>'+
-    l.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+dstr(asgT(o))+'</td><td>'+esc(o.cust)+'</td><td dir="ltr">'+esc(o.phone)+'</td><td>'+esc(ocity(o))+'</td><td>'+(o.cod>0?num(o.cod):'—')+'</td><td>'+ST[o.status]+'</td></tr>'}).join('')+
+    '<table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>الهاتف</th><th>المدينة</th><th>التحصيل</th><th>الحالة</th></tr></thead><tbody>'+
+    l.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td dir="ltr">'+esc(o.phone)+'</td><td>'+esc(ocity(o))+'</td><td>'+(o.cod>0?num(o.cod):'—')+'</td><td>'+ST[o.status]+'</td></tr>'}).join('')+
     '</tbody></table>'+
     '<div class="ds-tot"><div><span>عدد الطلبات</span><b>'+l.length+'</b></div><div><span>تم التسليم</span><b>'+dl.length+' — '+fm(sm(dl))+'</b></div><div><span>مازالت معه</span><b>'+ot.length+' — '+fm(sm(ot))+'</b></div><div><span>رواجع</span><b>'+rt.length+'</b></div></div>'+
     '<div class="ds-sig"><span>توقيع المندوب: ....................</span><span>توقيع المكتب: ....................</span></div></section>');return true}
@@ -1171,10 +1171,10 @@ function printSetl(k){if(doneWait(function(){printSetl(k)}))return;var x=(S.setl
       d=function(t){return dmy(ymdv(t))},who=dv?'المندوب':'المتجر';closeSheet();
   printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف تسوية '+who+': '+esc(x.name||un(x.u))+(uph(x.u)?' — <span dir="ltr">'+esc(uph(x.u))+'</span>':'')+'</h2><span>تسوية '+dstr(x.t)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
     '<h3 class="ss-h">الطلبيات المسلّمة ('+dl.length+')</h3><table><thead><tr><th>#</th><th>الكود</th><th>التاريخ</th><th>الزبون</th><th>'+(dv?'المتجر':'المدينة')+'</th><th>المحصّل</th><th>'+(dv?'أجرة المندوب':'التوصيل')+'</th><th>'+(dv?'للمكتب':'للمتجر')+'</th></tr></thead><tbody>'+
-    dl.map(function(o,i){var c=dv?(+o.drv||0):(+o.fee||0);return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+dstr(dv?(lt(o,'delivered')||o.ts):o.ts)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+num(o.cod||0)+'</td><td>'+num(c)+'</td><td dir="ltr">'+num(r2((o.cod||0)-c))+'</td></tr>'}).join('')+
+    dl.map(function(o,i){var c=dv?(+o.drv||0):(+o.fee||0);return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+d(dv?(lt(o,'delivered')||o.ts):o.ts)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+num(o.cod||0)+'</td><td>'+num(c)+'</td><td dir="ltr">'+num(r2((o.cod||0)-c))+'</td></tr>'}).join('')+
     '</tbody><tfoot><tr><td colspan="5">المجموع</td><td>'+num(cod)+'</td><td>'+num(cut)+'</td><td dir="ltr">'+num(net)+'</td></tr></tfoot></table>'+
     (rt.length?'<h3 class="ss-h">'+(dv?'الرواجع اللي سلّمها للمكتب':'الرواجع والملغية اللي رجعت للمتجر')+' ('+rt.length+')</h3><table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>'+(dv?'المتجر':'المدينة')+'</th><th>الحالة</th><th>السبب</th><th>تاريخ الاستلام</th></tr></thead><tbody>'+
-      rt.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+(isCancel(o)?'ملغي':'راجع')+'</td><td>'+esc(o.reason||'—')+'</td><td>'+dstr(rtT(o))+'</td></tr>'}).join('')+'</tbody></table>':'')+
+      rt.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+(isCancel(o)?'ملغي':'راجع')+'</td><td>'+esc(o.reason||'—')+'</td><td>'+d(rtT(o))+'</td></tr>'}).join('')+'</tbody></table>':'')+
     '<div class="ds-tot"><div><span>طلبيات مسلّمة</span><b>'+dl.length+'</b></div><div><span>المحصّل من الزبائن</span><b>'+fm(cod)+'</b></div><div><span>'+(dv?'أجرة المندوب':'رسوم التوصيل')+'</span><b>'+fm(cut)+'</b></div><div><span>'+
       (dv?(net>=0?'المبلغ المستلم من المندوب':'المدفوع للمندوب'):(net>=0?'المبلغ المدفوع للمتجر':'على المتجر للمكتب'))+'</span><b>'+fm(Math.abs(net))+'</b></div></div>'+
     (rt.length?'<p class="ss-n">'+(dv?'رواجع سلّمها المندوب للمكتب: ':'رواجع وملغية سُلّمت للمتجر: ')+rt.length+' طرد.</p>':'')+

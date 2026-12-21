@@ -134,7 +134,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
     await q.click('button:has-text("كشف المندوب")'); await q.waitForSelector('#pfh');
     await q.selectOption('#pdr', 'driver1'); await q.fill('#pfh', '16:00'); await q.click('.sheet button.pri:has-text("طباعة")'); await q.waitForTimeout(200);
     const dsh = await q.locator('#prt .dsh').innerText();
-    check('driver sheet from 16:00: only the order handed over at 16:20, with its time', dsh.includes('AF-2005') && !dsh.includes('AF-2004') && dsh.includes('16:20') && dsh.includes('وقت الاستلام'), dsh.slice(0, 260));
+    check('driver sheet from 16:00: only the order handed over at 16:20, and no time on each order', dsh.includes('AF-2005') && !dsh.includes('AF-2004') && !dsh.includes('16:20') && !dsh.includes('وقت الاستلام'), dsh.slice(0, 260));
     check('driver sheet header shows the times of the range', dsh.includes('16:00') && dsh.includes('23:59'));
   }
   await browser.close();
