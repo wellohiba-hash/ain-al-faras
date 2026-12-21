@@ -269,7 +269,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     check('S11d المالية loads the finished orders too', JSON.stringify(ids) === JSON.stringify(['AF-2001', 'AF-2002', 'AF-2003', 'AF-2004', 'AF-2005']), ids);
     const ndl = await page.evaluate(() => S.orders.filter(o => o.status === 'delivered').length);
     check('S11e month figures count the finished deliveries', ndl >= 3 && (await page.locator('.tile:has-text("تم التسليم")').innerText()).includes(String(ndl)), [ndl, await page.locator('.tile:has-text("تم التسليم")').innerText()]);
-    await page.click('button[data-k="s1"]'); await page.click('#ay'); await page.waitForTimeout(500);
+    await page.click('button.ghost[data-k="s1"]'); await page.click('#ay'); await page.waitForTimeout(500);
     s = await F(page);
     check('S11f undoing a settlement brings the order back to the live list', s.docs['orders/AF-2001'].ar === '' && s.docs['orders/AF-2001'].sp === undefined, [s.docs['orders/AF-2001'].ar, s.docs['orders/AF-2001'].sp]);
     // automatic backups (ready() starts them 3 s after opening)
