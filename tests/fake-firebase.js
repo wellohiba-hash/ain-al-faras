@@ -23,12 +23,21 @@
     var u = cur(); if (!u || prefix(u.email) !== 'admin.1') return false;
     return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
   }
-  function canRead(p) { if (String(p || '').indexOf('backups') === 0) return isAdmin(); return ok(); }
+  function canRead(p) { p = String(p || ''); if (p.indexOf('backups') === 0) return isAdmin();
+    var mp = /^pod\/(.+)$/.exec(p); if (mp) { if (isAdmin()) return true; var pr = ok() && profile(cur()), o = DBS['orders/' + mp[1]]; return !!(pr && o && ((pr.role === 'store' && o.store === me(cur().email)) || (pr.role === 'driver' && o.driver === me(cur().email)))); }
+    return ok(); }
   function canWrite(path, data, kind) {
     if (opts.oldRules) return isAdmin();
     if (opts.noBackups && String(path).indexOf('backups/') === 0) return false;
     // a store or driver may change only its own phone number
     if (kind === 'update' && ok() && path === 'users/' + me(cur().email) && data && Object.keys(data).join() === 'ph' && typeof data.ph === 'string' && data.ph.length >= 9 && data.ph.length <= 20) return true;
+    // a driver: delivers or fails its own order (status, reason, log, pod) and adds the delivery photo while the order is out
+    var pr = ok() && profile(cur());
+    if (pr && pr.role === 'driver') {
+      var u = me(cur().email), mo = /^orders\/(.+)$/.exec(path), mp = /^pod\/(.+)$/.exec(path);
+      if (mo && kind === 'update') { var od = DBS[path]; return !!od && od.driver === u && od.status === 'out' && Object.keys(data).every(function (k) { return ['status', 'reason', 'log', 'pod'].indexOf(k) >= 0; }); }
+      if (mp) { var oo = DBS['orders/' + mp[1]]; return !!oo && oo.driver === u && oo.status === 'out' && data && data.id === mp[1] && typeof data.img === 'string'; }
+    }
     if (path === 'logins/admin' && cur() && prefix(cur().email) === 'admin.1') return true;
     if (firstAdmin(path, data)) return true;
     return isAdmin();
@@ -112,7 +121,8 @@
   Query.prototype._rows = function () {
     var name = this.name, rows = Object.keys(DBS).filter(function (p) { return p.indexOf(name + '/') === 0 && p.split('/').length === 2; })
       .map(function (p) { return { id: p.split('/')[1], data: DBS[p] }; });
-    this.cons.forEach(function (c) { rows = rows.filter(function (r) { return r.data[c[0]] === c[2]; }); });
+    this.cons.forEach(function (c) { rows = rows.filter(function (r) { var x = r.data[c[0]], v = c[2];
+      switch (c[1]) { case '<': return x !== undefined && x < v; case '<=': return x !== undefined && x <= v; case '>': return x !== undefined && x > v; case '>=': return x !== undefined && x >= v; case 'in': return v.indexOf(x) >= 0; default: return x === v; } }); });
     if (this.ord) { var f = this.ord[0], s = this.ord[1] === 'desc' ? -1 : 1;
       rows.sort(function (a, b) { var x = a.data[f], y = b.data[f]; return (x > y ? 1 : x < y ? -1 : 0) * s; }); }
     if (this.lim) rows = rows.slice(0, this.lim);
@@ -120,7 +130,8 @@
   };
   Query.prototype._snap = function () {
     if (this.name === 'orders') { var key = this.cons.map(function (c) { return c[0] + '=' + c[2]; }).join('&'); var n = this._rows().length; window.__fake.reads[key] = (window.__fake.reads[key] || 0) + n; window.__fake.readTotal += n; }
-    return { docs: this._rows().map(function (r) { return { id: r.id, data: function () { return clone(r.data); } }; }), metadata: { fromCache: false } };
+    var nm = this.name;
+    return { docs: this._rows().map(function (r) { return { id: r.id, ref: new DocRef(nm + '/' + r.id), data: function () { return clone(r.data); } }; }), metadata: { fromCache: false } };
   };
   Query.prototype.get = function () { if (!canRead(this.name)) return Promise.reject(denied()); return Promise.resolve(this._snap()); };
   Query.prototype.onSnapshot = function (next, err) {

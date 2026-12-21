@@ -38,7 +38,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   check('after settling, the app offers to print the statement', (await page.locator('.sheet .ask').innerText()).includes('كشف التسوية'));
   await page.click('#ay'); await page.waitForTimeout(200);
   const sheet = await page.locator('#prt .dsh').innerText();
-  check('statement: store name and phone', sheet.includes('كشف تسوية: متجر النور') && sheet.includes('0911000001'), sheet.slice(0, 120));
+  check('statement: store name and phone', sheet.includes('كشف تسوية المتجر: متجر النور') && sheet.includes('0911000001'), sheet.slice(0, 120));
   const rows1 = await page.locator('#prt .dsh table').first().locator('tbody tr').allInnerTexts();
   check('statement: the two delivered orders of this settlement, not the one settled before', rows1.length === 2 && rows1.some(r => r.includes('AF-1001') && r.includes('120') && r.includes('105')) && rows1.some(r => r.includes('AF-1002') && r.includes('65')) && !sheet.includes('AF-1004'), rows1);
   check('statement: totals collected 200, fees 30, paid to the store 170', JSON.stringify(await page.locator('#prt .dsh tfoot td').evaluateAll(t => t.map(x => x.textContent))) === JSON.stringify(['المجموع', '200', '30', '170']) && sheet.includes('المبلغ المدفوع للمتجر'), await page.locator('#prt .dsh tfoot').innerText());
@@ -58,10 +58,10 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   check('when all are settled, the view says so', (await page.locator('text=كل الطلبيات المسلّمة متسوّية').count()) === 1);
   // the statement again later, from «آخر التسويات» in المالية; and the store prints its own
   await page.click('nav.nav button:has-text("المالية")'); await page.waitForTimeout(150);
-  check('آخر التسويات: each store settlement has a «كشف» button', (await page.locator('button[aria-label="طباعة كشف التسوية"]').count()) === 2);
+  check('آخر التسويات: each settlement has a «كشف» button', (await page.locator('button[aria-label="طباعة كشف التسوية"]').count()) === 2);
   await page.click('.urow:has-text("متجر الأناقة") button[aria-label="طباعة كشف التسوية"]'); await page.waitForTimeout(200);
   const s2 = await page.locator('#prt .dsh').innerText();
-  check('reprint: store2 statement with its own orders and return', s2.includes('متجر الأناقة') && s2.includes('AF-1003') && s2.includes('AF-1006') && s2.includes('AF-1009') && !s2.includes('AF-1001'), s2.slice(0, 200));
+  check('reprint: store2 statement with its own orders and return', s2.includes('كشف تسوية المتجر: متجر الأناقة') && s2.includes('AF-1003') && s2.includes('AF-1006') && s2.includes('AF-1009') && !s2.includes('AF-1001'), s2.slice(0, 200));
   await page.evaluate(() => { document.getElementById('prt').innerHTML = ''; });
   await page.click('button.me'); await page.click('.sheet button:has-text("تسجيل الخروج")'); await page.waitForSelector('.lform');
   await page.fill('#lu', 'store1'); await page.fill('#lp', '1234'); await page.click('.lform button[type=submit]'); await page.waitForSelector('nav.nav');

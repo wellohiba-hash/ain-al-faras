@@ -86,7 +86,7 @@ service cloud.firestore {
             && request.resource.data.back is number && changed().hasOnly(['back','log']))
         // driver marks its own task delivered or failed
         || (isDriver() && resource.data.driver == me() && resource.data.status == 'out' && request.resource.data.status in ['delivered','failed']
-            && changed().hasOnly(['status','reason','log']));
+            && changed().hasOnly(['status','reason','log','pod']));
 
       allow delete: if isAdmin() || (isStore() && resource.data.store == me() && resource.data.status in ['request','pending']);
     }
@@ -98,6 +98,16 @@ service cloud.firestore {
 
     match /archive/{id} {
       allow read, write: if isAdmin();
+    }
+
+    // proof of delivery photo: the driver of the order adds it while the order is with him; the admin, the store and that driver can see it
+    match /pod/{id} {
+      function ord() { return get(/databases/$(database)/documents/orders/$(id)).data; }
+      allow read: if isAdmin() || (isStore() && ord().store == me()) || (isDriver() && ord().driver == me());
+      allow create, update: if isAdmin()
+        || (isDriver() && ord().driver == me() && ord().status == 'out' && request.resource.data.id == id
+            && request.resource.data.img is string && request.resource.data.img.size() < 700000);
+      allow delete: if isAdmin();
     }
 
     // automatic backups: the price list daily, the whole month weekly (admin only)

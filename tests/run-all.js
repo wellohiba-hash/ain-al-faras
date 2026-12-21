@@ -30,6 +30,8 @@ try {
   run('barcode-flow.js', [localPath]);
   console.log('== delivered orders not settled with the store ==');
   run('unsettled-flow.js', [localPath]);
+  console.log('== delivery settings: cash limit and delivery photo ==');
+  run('delivery-flow.js', [localPath]);
   console.log('== cloud (offline Firebase stand-in) ==');
   run('cloud-flow.js', [path.join(root, 'index.html')]);
   console.log('\nALL SUITES PASSED');

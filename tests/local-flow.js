@@ -95,7 +95,13 @@ const FILE = 'file://' + process.argv[2];
 
   // 8. settle with driver, then undo the settlement
   await tab('المالية');
-  await page.click('button[data-u="driver1"]'); await confirmAsk();
+  await page.click('button[data-u="driver1"]'); await confirmAsk(); await page.waitForTimeout(450);
+  check('after settling with the driver, the app offers his statement', (await page.locator('.sheet .ask').innerText()).includes('للمندوب'));
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.click('.sheet #ay'); await page.waitForTimeout(200);
+  const dsh = await page.locator('#prt .dsh').innerText();
+  check('driver statement: title, the delivered order with the amount for the office, signatures', dsh.includes('كشف تسوية المندوب') && dsh.includes('للمكتب') && dsh.includes('توقيع المندوب') && dsh.includes('توقيع المكتب'), dsh.slice(0, 160));
+  await page.evaluate(() => { document.getElementById('prt').innerHTML = ''; });
   o = await orders();
   check('driver settled -> dp set', !!o[0].dp, o[0].dp);
   // the delivered order now lives in the archive tab

@@ -153,6 +153,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     // settle driver1 then undo
     await tab(page, 'المالية');
     await page.click('button[data-u="driver1"]'); await page.click('.sheet #ay'); await page.waitForTimeout(600);
+    await page.click('.sheet #an'); await page.waitForTimeout(150);
     s = await F(page);
     const setlKeys = Object.keys(s.docs).filter(k => k.indexOf('setl/') === 0);
     check('S6c settlement writes order dp and a setl record', !!s.docs['orders/AF-1002'].dp && setlKeys.length === 1, [s.docs['orders/AF-1002'].dp, setlKeys]);
@@ -303,6 +304,37 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await nb.page.click('nav.nav button:has-text("المستخدمون")'); await nb.page.waitForTimeout(300);
     check('S11n backups blocked by old rules: a warning, no crash', (await nb.page.locator('text=النسخ التلقائية واقفة').count()) === 1 && nb.page.errs.length === 0, nb.page.errs);
     await nb.ctx.close();
+  }
+
+  // S12: proof of delivery photo in the cloud: the driver saves it, the order is marked, the store sees it; old photos go at month close
+  {
+    const T0 = Date.now() - 3600e3;
+    const ord = (id, x) => Object.assign({ id, store: 'store1', cust: 'زبون ' + id, phone: '0915550000', addr: 'طرابلس', map: '', note: '', zone: 'center', zname: 'وسط البلاد', cod: 100, fee: 15, comm: 5, drv: 10, status: 'out', driver: 'driver1', ar: '', ts: T0, log: [{ s: 'created', t: T0 }] }, x);
+    const docs = { 'orders/AF-3001': ord('AF-3001'), 'pod/AF-0999': { id: 'AF-0999', t: T0 - 90 * 864e5, m: '2020-01', img: 'data:image/jpeg;base64,old' } };
+    const dv = await newPage(browser, baseSeed({ docs }));
+    await login(dv.page, 'driver1', 'drv123'); await dv.page.waitForTimeout(300);
+    const photo = await dv.page.screenshot({ clip: { x: 0, y: 0, width: 240, height: 180 } });
+    await dv.page.click('.tk:has-text("AF-3001") button:has-text("تم التسليم")'); await dv.page.waitForSelector('#podok');
+    await dv.page.setInputFiles('.sheet input[type=file]', { name: 'p.png', mimeType: 'image/png', buffer: photo });
+    await dv.page.waitForSelector('#podp img', { timeout: 4000 }); await dv.page.click('#podok'); await dv.page.waitForTimeout(700);
+    let s = await F(dv.page);
+    check('S12a the driver saves the photo in pod/ and the order is delivered with pod', s.docs['pod/AF-3001'] && s.docs['pod/AF-3001'].img.startsWith('data:image/jpeg') && s.docs['pod/AF-3001'].by === 'driver1' && s.docs['orders/AF-3001'].status === 'delivered' && s.docs['orders/AF-3001'].pod > 0, [!!s.docs['pod/AF-3001'], s.docs['orders/AF-3001'].status]);
+    check('S12b the photo is not stored inside the order', !('img' in s.docs['orders/AF-3001']));
+    check('S12c no page errors (driver)', dv.page.errs.length === 0, dv.page.errs);
+    const state = s.docs; await dv.ctx.close();
+    const sp = await newPage(browser, baseSeed({ docs: state }));
+    await login(sp.page, 'store1', 'store123'); await sp.page.waitForTimeout(300);
+    await sp.page.evaluate(() => showOrder('AF-3001')); await sp.page.click('.sheet summary:has-text("صورة التسليم")');
+    await sp.page.waitForSelector('.podv img', { timeout: 4000 }).catch(() => {});
+    check('S12d the store sees the photo of its order', (await sp.page.locator('.podv img').count()) === 1);
+    await sp.ctx.close();
+    // month close by the admin removes photos older than the month being closed
+    const ad = await newPage(browser, baseSeed({ docs: state }));
+    await login(ad.page, 'admin', 'secret123'); await ad.page.waitForTimeout(300);
+    await ad.page.evaluate(() => podClean(S.period)); await ad.page.waitForTimeout(400);
+    s = await F(ad.page);
+    check('S12e month close removes old photos and keeps this month\'s', !s.docs['pod/AF-0999'] && !!s.docs['pod/AF-3001']);
+    await ad.ctx.close();
   }
 
   await browser.close();
