@@ -157,6 +157,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 .more{margin-top:12px}
 .podp img,.podv img{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:12px;background:var(--surface-2);margin-bottom:10px}
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px}.chk input{width:20px;height:20px}
+.f .tm{margin-top:6px}
 .noph{color:var(--bad);font-weight:700;font-size:13px;white-space:nowrap}
 .phreq{border:1.5px solid var(--bad)}
 .phreq .ct{display:flex;align-items:center;gap:6px;color:var(--bad)}
@@ -402,7 +403,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261221.1700';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261221.1830';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -1104,19 +1105,32 @@ var PRINTABLE=['request','pending','out','failed','atoffice'];
 function ymdv(t){var d=new Date(t),q=function(x){return String(x).padStart(2,'0')};return d.getFullYear()+'-'+q(d.getMonth()+1)+'-'+q(d.getDate())}
 function dayT(v){var a=String(v||'').split('-');return a.length==3?new Date(+a[0],+a[1]-1,+a[2]).getTime():NaN}
 function dmy(v){var a=String(v).split('-');return a[2]+'/'+a[1]+'/'+a[0]}
-function rng(f,t){var a=dayT(f),b=dayT(t);if(isNaN(a)||isNaN(b))return null;if(b<a){var x=a;a=b;b=x;x=f;f=t;t=x}var e=new Date(b);e.setDate(e.getDate()+1);return {a:a,b:e.getTime(),f:f,t:t}}
-function rangeHtml(p,f,t,on){return '<div class="g2"><div class="f"><label for="'+p+'f">من تاريخ</label><input id="'+p+'f" type="date" value="'+f+'"'+(on?' onchange="'+on+'"':'')+'></div><div class="f"><label for="'+p+'t">إلى تاريخ</label><input id="'+p+'t" type="date" value="'+t+'"'+(on?' onchange="'+on+'"':'')+'></div></div>'}
+function hmv(t){var d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function hmM(v){var m=/^(\d{1,2}):(\d{2})/.exec(v||'');return m?(+m[1])*60+(+m[2]):NaN}
+/* a range of whole days, or, with times, from one minute to the end of another (the «to» minute counts) */
+function rng(f,t,fh,th){var a=dayT(f),b=dayT(t);if(isNaN(a)||isNaN(b))return null;
+  if(fh!=null||th!=null){var x=hmM(fh),y=hmM(th);if(isNaN(x))x=0;if(isNaN(y))y=1439;a+=x*60000;b+=(y+1)*60000;
+    if(b<=a){var q=a;a=b-60000;b=q+60000;q=f;f=t;t=q;q=fh;fh=th;th=q}return {a:a,b:b,f:f,t:t,fh:hmv(a),th:hmv(b-60000)}}
+  if(b<a){var z=a;a=b;b=z;z=f;f=t;t=z}var e=new Date(b);e.setDate(e.getDate()+1);return {a:a,b:e.getTime(),f:f,t:t}}
+function rlab(r){return 'من '+dmy(r.f)+(r.fh?' '+r.fh:'')+' إلى '+dmy(r.t)+(r.th?' '+r.th:'')}
+function rangeHtml(p,f,t,on,tm){var c=on?' onchange="'+on+'"':'',side=function(k,lab,dv,hv){return '<div class="f"><label for="'+p+k+'">'+lab+'</label><input id="'+p+k+'" type="date" value="'+dv+'"'+c+'>'+
+    (tm?'<input id="'+p+k+'h" class="tm" type="time" value="'+hv+'" aria-label="'+lab+' — الساعة"'+c+'>':'')+'</div>'};
+  return '<div class="g2">'+side('f',tm?'من':'من تاريخ',f,tm&&tm.f||'00:00')+side('t',tm?'إلى':'إلى تاريخ',t,tm&&tm.t||'23:59')+'</div>'}
+/* «from the last print»: the time of the last print of this kind on this device */
+function lastP(k){try{return +localStorage.getItem('af_lp_'+k)||0}catch(e){return 0}}
+function lpFrom(k){var t=lastP(k);if(!t)return;var g=function(i){return document.getElementById(i)};g('pf').value=ymdv(t);g('pfh').value=hmv(t);g('pt').value=ymdv(Date.now());g('pth').value='23:59';toast('من آخر طباعة: '+dstr(t))}
 /* when the order was handed to its current driver (the last assignment), or its creation time */
 function asgT(o){var t=0;(o.log||[]).forEach(function(e){if(e.s=='assigned'&&e.d==o.driver)t=e.t});return t||o.ts||0}
 function printSheet(kind){var td=ymdv(Date.now()),drs=S.users.filter(function(u){return u.role=='driver'});
   if(kind=='driver'&&!drs.length){toast('لا يوجد مندوبون');return}
   openSheet(shHead(kind=='driver'?'كشف المندوب':'طباعة البوالص')+
     (kind=='driver'?'<div class="f"><label for="pdr">المندوب</label><select id="pdr">'+drs.map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div>':'')+
-    rangeHtml('p',td,td)+
+    rangeHtml('p',td,td,'',{f:'00:00',t:'23:59'})+
+    (lastP(kind)?'<button type="button" class="btn sm ghost" data-k="'+kind+'" onclick="lpFrom(this.dataset.k)">'+ic('print',16)+'من آخر طباعة · '+dstr(lastP(kind))+'</button>':'')+
     '<p class="mu" style="margin:8px 0 14px">'+(kind=='driver'?'كل الطلبات اللي تسلّمها المندوب في هذه الفترة، بحالتها الحالية ومجموع التحصيل.':'بوليصة لكل طلب مفتوح في القائمة الظاهرة، أُنشئ في هذه الفترة.')+'</p>'+
     '<button type="button" class="btn pri big block" data-k="'+kind+'" onclick="doPrint(this.dataset.k)">'+ic('print',18)+'طباعة</button>')}
-function doPrint(kind){var r=rng(document.getElementById('pf').value,document.getElementById('pt').value);if(!r){toast('اختر تاريخ البداية والنهاية');return}
-  if(kind=='driver')printDriver(document.getElementById('pdr').value,r);else printList(r)}
+function doPrint(kind){var g=function(i){return document.getElementById(i).value},r=rng(g('pf'),g('pt'),g('pfh'),g('pth'));if(!r){toast('اختر تاريخ البداية والنهاية');return}
+  var ok=kind=='driver'?printDriver(g('pdr'),r):printList(r);if(ok)try{localStorage.setItem('af_lp_'+kind,String(Date.now()))}catch(e){}}
 function canPrint(o){return PRINTABLE.indexOf(o.status)>=0}
 function lblHtml(o){var c=ocity(o),a=znm(o),place=esc(c)+(a&&a!=c?' — '+esc(a):'');
   return '<section class="lbl"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div class="lb-co"><b dir="ltr">'+esc(o.id)+'</b><span>'+dstr(o.ts)+'</span></div></div>'+
@@ -1130,17 +1144,17 @@ function lblHtml(o){var c=ocity(o),a=znm(o),place=esc(c)+(a&&a!=c?' — '+esc(a)
 function printNow(h){var el=document.getElementById('prt');if(!el){el=document.createElement('div');el.id='prt';document.body.appendChild(el)}el.innerHTML=h;setTimeout(function(){window.print()},80)}
 window.addEventListener('afterprint',function(){var el=document.getElementById('prt');if(el)el.innerHTML=''});
 function printLabel(id){var o=findO(id);if(o&&canPrint(o))printNow(lblHtml(o))}
-function printList(r){var l=visList().filter(function(o){return canPrint(o)&&o.ts>=r.a&&o.ts<r.b});if(!l.length){toast('لا توجد طلبات مفتوحة أُنشئت في هذه الفترة');return}closeSheet();printNow(l.map(lblHtml).join(''))}
+function printList(r){var l=visList().filter(function(o){return canPrint(o)&&o.ts>=r.a&&o.ts<r.b});if(!l.length){toast('لا توجد طلبات مفتوحة أُنشئت في هذه الفترة');return false}closeSheet();printNow(l.map(lblHtml).join(''));return true}
 function printDriver(d,r){var l=S.orders.filter(function(o){var t=asgT(o);return o.driver==d&&!isCancel(o)&&t>=r.a&&t<r.b}).sort(function(x,y){return asgT(x)-asgT(y)});
-  if(!l.length){toast('لا توجد طلبات لهذا المندوب في هذه الفترة');return}closeSheet();
+  if(!l.length){toast('لا توجد طلبات لهذا المندوب في هذه الفترة');return false}closeSheet();
   var dl=l.filter(function(o){return o.status=='delivered'}),ot=l.filter(function(o){return o.status=='out'}),rt=l.filter(function(o){return ['failed','atoffice','returned'].indexOf(o.status)>=0}),
       sm=function(x){return x.reduce(function(a,o){return a+(+o.cod||0)},0)};
-  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>من '+dmy(r.f)+' إلى '+dmy(r.t)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
-    '<table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>الهاتف</th><th>المدينة</th><th>التحصيل</th><th>الحالة</th></tr></thead><tbody>'+
-    l.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td dir="ltr">'+esc(o.phone)+'</td><td>'+esc(ocity(o))+'</td><td>'+(o.cod>0?num(o.cod):'—')+'</td><td>'+ST[o.status]+'</td></tr>'}).join('')+
+  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>'+rlab(r)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
+    '<table><thead><tr><th>#</th><th>الكود</th><th>وقت الاستلام</th><th>الزبون</th><th>الهاتف</th><th>المدينة</th><th>التحصيل</th><th>الحالة</th></tr></thead><tbody>'+
+    l.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+dstr(asgT(o))+'</td><td>'+esc(o.cust)+'</td><td dir="ltr">'+esc(o.phone)+'</td><td>'+esc(ocity(o))+'</td><td>'+(o.cod>0?num(o.cod):'—')+'</td><td>'+ST[o.status]+'</td></tr>'}).join('')+
     '</tbody></table>'+
     '<div class="ds-tot"><div><span>عدد الطلبات</span><b>'+l.length+'</b></div><div><span>تم التسليم</span><b>'+dl.length+' — '+fm(sm(dl))+'</b></div><div><span>مازالت معه</span><b>'+ot.length+' — '+fm(sm(ot))+'</b></div><div><span>رواجع</span><b>'+rt.length+'</b></div></div>'+
-    '<div class="ds-sig"><span>توقيع المندوب: ....................</span><span>توقيع المكتب: ....................</span></div></section>')}
+    '<div class="ds-sig"><span>توقيع المندوب: ....................</span><span>توقيع المكتب: ....................</span></div></section>');return true}
 
 /* settlement statement (store or driver): the delivered orders of that settlement, and the parcels handed back since the
    previous settlement of the same account (to the store: returns and cancelled; from the driver: returns brought to the office),
@@ -1157,10 +1171,10 @@ function printSetl(k){if(doneWait(function(){printSetl(k)}))return;var x=(S.setl
       d=function(t){return dmy(ymdv(t))},who=dv?'المندوب':'المتجر';closeSheet();
   printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف تسوية '+who+': '+esc(x.name||un(x.u))+(uph(x.u)?' — <span dir="ltr">'+esc(uph(x.u))+'</span>':'')+'</h2><span>تسوية '+dstr(x.t)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
     '<h3 class="ss-h">الطلبيات المسلّمة ('+dl.length+')</h3><table><thead><tr><th>#</th><th>الكود</th><th>التاريخ</th><th>الزبون</th><th>'+(dv?'المتجر':'المدينة')+'</th><th>المحصّل</th><th>'+(dv?'أجرة المندوب':'التوصيل')+'</th><th>'+(dv?'للمكتب':'للمتجر')+'</th></tr></thead><tbody>'+
-    dl.map(function(o,i){var c=dv?(+o.drv||0):(+o.fee||0);return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+d(dv?(lt(o,'delivered')||o.ts):o.ts)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+num(o.cod||0)+'</td><td>'+num(c)+'</td><td dir="ltr">'+num(r2((o.cod||0)-c))+'</td></tr>'}).join('')+
+    dl.map(function(o,i){var c=dv?(+o.drv||0):(+o.fee||0);return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+dstr(dv?(lt(o,'delivered')||o.ts):o.ts)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+num(o.cod||0)+'</td><td>'+num(c)+'</td><td dir="ltr">'+num(r2((o.cod||0)-c))+'</td></tr>'}).join('')+
     '</tbody><tfoot><tr><td colspan="5">المجموع</td><td>'+num(cod)+'</td><td>'+num(cut)+'</td><td dir="ltr">'+num(net)+'</td></tr></tfoot></table>'+
     (rt.length?'<h3 class="ss-h">'+(dv?'الرواجع اللي سلّمها للمكتب':'الرواجع والملغية اللي رجعت للمتجر')+' ('+rt.length+')</h3><table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>'+(dv?'المتجر':'المدينة')+'</th><th>الحالة</th><th>السبب</th><th>تاريخ الاستلام</th></tr></thead><tbody>'+
-      rt.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+(isCancel(o)?'ملغي':'راجع')+'</td><td>'+esc(o.reason||'—')+'</td><td>'+d(rtT(o))+'</td></tr>'}).join('')+'</tbody></table>':'')+
+      rt.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+(isCancel(o)?'ملغي':'راجع')+'</td><td>'+esc(o.reason||'—')+'</td><td>'+dstr(rtT(o))+'</td></tr>'}).join('')+'</tbody></table>':'')+
     '<div class="ds-tot"><div><span>طلبيات مسلّمة</span><b>'+dl.length+'</b></div><div><span>المحصّل من الزبائن</span><b>'+fm(cod)+'</b></div><div><span>'+(dv?'أجرة المندوب':'رسوم التوصيل')+'</span><b>'+fm(cut)+'</b></div><div><span>'+
       (dv?(net>=0?'المبلغ المستلم من المندوب':'المدفوع للمندوب'):(net>=0?'المبلغ المدفوع للمتجر':'على المتجر للمكتب'))+'</span><b>'+fm(Math.abs(net))+'</b></div></div>'+
     (rt.length?'<p class="ss-n">'+(dv?'رواجع سلّمها المندوب للمكتب: ':'رواجع وملغية سُلّمت للمتجر: ')+rt.length+' طرد.</p>':'')+
