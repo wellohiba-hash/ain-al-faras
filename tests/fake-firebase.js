@@ -24,6 +24,7 @@
     return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
   }
   function canRead(p) { p = String(p || ''); if (p.indexOf('backups') === 0) return isAdmin();
+    if (p.split('/')[0] === 'users') return isAdmin() || (ok() && p === 'users/' + me(cur().email));
     var mp = /^pod\/(.+)$/.exec(p); if (mp) { if (isAdmin()) return true; var pr = ok() && profile(cur()), o = DBS['orders/' + mp[1]]; return !!(pr && o && ((pr.role === 'store' && o.store === me(cur().email)) || (pr.role === 'driver' && o.driver === me(cur().email)))); }
     return ok(); }
   function canWrite(path, data, kind) {

@@ -337,6 +337,56 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await ad.ctx.close();
   }
 
+  // S13: a store or driver reads only its own account; names and phones come on its orders; closed months open read only
+  {
+    const T0 = Date.now() - 3600e3, OLDT = T0 - 40 * 864e5;
+    const ord = (id, x) => Object.assign({ id, store: 'store1', cust: 'زبون ' + id, phone: '0915550000', addr: 'طرابلس', map: '', note: '', zone: 'center', zname: 'وسط البلاد', cod: 100, fee: 15, comm: 5, drv: 10, status: 'out', driver: 'driver1', ar: '', ts: T0, log: [{ s: 'created', t: T0 }, { s: 'assigned', d: 'driver1', t: T0 }] }, x);
+    const docs = {
+      'users/store9': { name: 'متجر سري', role: 'store', uid: 'u9', ph: '0919999999' },
+      'orders/AF-4001': ord('AF-4001'),
+      'orders/AF-0101': ord('AF-0101', { ar: '2026-10', status: 'delivered', cod: 250, sp: OLDT, dp: OLDT, ts: OLDT }),
+      'orders/AF-0102': ord('AF-0102', { ar: '2026-10', status: 'returned', reason: 'الزبون رفض', comm: null, drv: null, ts: OLDT }),
+      'orders/AF-0099': ord('AF-0099', { ar: '2026-09', status: 'delivered', sp: OLDT, dp: OLDT, ts: OLDT }),
+      'archive/2026-10-1': { k: '2026-10-1', t: OLDT, label: '2026-10', date: '31/10/2026', total: 2, delivered: 1, returned: 1, cancelled: 0, cod: 250, fees: 15, comm: 5, drv: 10, bz: {}, dp: {} }
+    };
+    const ad = await newPage(browser, baseSeed({ docs })); const p = ad.page;
+    await login(p, 'admin', 'secret123'); await p.waitForTimeout(600);
+    let s = await F(p); const o = s.docs['orders/AF-4001'];
+    check('S13a the admin writes the store and driver names and phones on the order', o.snm === s.docs['users/store1'].name && o.sph === s.docs['users/store1'].ph && o.dnm === s.docs['users/driver1'].name && o.dph === s.docs['users/driver1'].ph, [o.snm, o.sph, o.dnm, o.dph]);
+    const w1 = await p.evaluate(() => { render(); return S.orders.reduce((n, x) => n + stamp(x), 0); });
+    check('S13b nothing is rewritten when the names did not change', w1 === 0, w1);
+    await p.click('nav.nav button:has-text("الأرشيف")'); await p.waitForTimeout(300); await p.click('.amenu:has-text("تقارير الأشهر")');
+    await p.click('button[data-l="2026-10"]'); await p.waitForSelector('#ool .oc', { timeout: 4000 });
+    const ids = await p.locator('#ool .oc').evaluateAll(a => a.map(e => e.dataset.oid).sort());
+    check('S13c a closed month opens with its own orders only', JSON.stringify(ids) === JSON.stringify(['AF-0101', 'AF-0102']), ids);
+    await p.fill('#oq', '0102'); await p.waitForTimeout(100);
+    check('S13d search inside the closed month', (await p.locator('#ool .oc').count()) === 1);
+    await p.fill('#oq', ''); await p.click('.chp[data-f="delivered"]'); await p.waitForTimeout(100);
+    check('S13e filter inside the closed month', (await p.locator('#ool .oc').count()) === 1);
+    await p.click('#ool .oc'); await p.waitForSelector('.sheet .tl');
+    const sh = await p.locator('.sheet').innerText();
+    check('S13f the order opens read only, with amounts and history', sh.includes('AF-0101') && sh.includes('250') && sh.includes('للاطلاع بس') && (await p.locator('.sheet input, .sheet select').count()) === 0, sh.slice(0, 120));
+    await p.evaluate(() => { closeSheet(); openArch('rep'); });
+    await p.fill('#ofc', '0099'); await p.click('button:has-text("بحث")'); await p.waitForSelector('.sheet .tl', { timeout: 4000 });
+    check('S13g an order is found by code in any closed month', (await p.locator('.sheet').innerText()).includes('AF-0099'));
+    await p.evaluate(() => { closeSheet(); render(); save(); }); await p.waitForTimeout(300);
+    s = await F(p);
+    check('S13h browsing closed months changes nothing', s.docs['orders/AF-0101'].ar === '2026-10' && !(await p.evaluate(() => S.orders.some(x => x.id === 'AF-0101'))));
+    check('S13i no page errors (admin)', p.errs.length === 0, p.errs);
+    const state = s.docs; await ad.ctx.close();
+    for (const [u, pw, other] of [['store1', 'store123', 'driver1'], ['driver1', 'drv123', 'store1']]) {
+      const x = await newPage(browser, baseSeed({ docs: state })); await login(x.page, u, pw); await x.page.waitForTimeout(500);
+      const r = await x.page.evaluate(async (u) => ({ us: S.users.map(a => a.u), leak: JSON.stringify(S).includes('0919999999'),
+        list: await DB.collection('users').get().then(() => 'read', () => 'denied'), one: await DB.doc('users/store9').get().then(() => 'read', () => 'denied'), own: await DB.doc('users/' + u).get().then(() => 'read', () => 'denied') }), u);
+      check('S13j ' + u + ' holds only its own account and is denied the others', JSON.stringify(r.us) === JSON.stringify([u]) && !r.leak && r.list === 'denied' && r.one === 'denied' && r.own === 'read', r);
+      const nm = await x.page.evaluate(o => [un(o), uph(o), msgFor(findO('AF-4001')), lblHtml(findO('AF-4001'))], other);
+      const want = state['users/' + other];
+      check('S13k ' + u + ' still sees the name and phone of ' + other + ', also on the label and message', nm[0] === want.name && nm[1] === want.ph && nm[2].includes(want.ph) && nm[3].includes(want.ph), nm.slice(0, 2));
+      check('S13l no page errors (' + u + ')', x.page.errs.length === 0, x.page.errs);
+      await x.ctx.close();
+    }
+  }
+
   await browser.close();
   results.forEach(r => console.log(r));
   console.log(failures ? failures + ' FAILED' : 'ALL CLOUD CHECKS PASSED');
