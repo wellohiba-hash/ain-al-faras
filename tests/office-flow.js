@@ -55,6 +55,16 @@ const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== un
   check('O12 a settled pickup counts as finished', await p.evaluate(() => finOrd(findO('AF-1001'))));
   const csv = await p.evaluate(() => { let t = ''; const f = saveFile; saveFile = (n, x) => { t = x; }; exportCsv(); saveFile = f; return t; });
   check('O13 a name that starts like a formula is exported as text, phones stay as typed', csv.includes("'=HYPERLINK") && csv.includes('+218912345678') && !csv.includes("'+218") && csv.includes('استلام من المكتب'));
+  // deleting an account: open work stops it, finished orders do not
+  await p.evaluate(() => { delUser('driver1'); });
+  check('O15 a driver who still holds parcels cannot be deleted, and the order is named', await p.locator('#ay').count() === 0 && await p.evaluate(() => !!usr('driver1') && document.body.innerText.includes('AF-1003')));
+  await p.evaluate(() => { S.orders = S.orders.filter(o => o.status !== 'out'); const o = findO('AF-1002'), v = o.dp; delete o.dp; delUser('driver1'); o.dp = v; });
+  check('O16 nor one with unsettled cash', await p.locator('#ay').count() === 0);
+  await p.evaluate(() => { const n = usr('driver1').name; window.__n = n; delUser('driver1'); }); await yes();
+  const g = await p.evaluate(() => { T = 'fin'; render(); return { gone: !usr('driver1'), name: un('driver1') === window.__n, table: document.querySelector('main').innerText.split('حسب المندوب')[1].includes(window.__n), flag: S.orders.filter(noDrv).length }; });
+  check('O17 with only finished orders he is deleted, and his name and totals stay', g.gone && g.name && g.table && g.flag === 0, g);
+  await p.evaluate(() => unsettle(S.setl.find(x => x.role === 'driver').k));
+  check('O18 a deleted driver\'s settlement cannot be undone', await p.locator('#ay').count() === 0);
   check('O14 no page errors', errs.length === 0, errs);
   await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL OFFICE CHECKS PASSED'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('TEST CRASH', e); process.exit(1); });

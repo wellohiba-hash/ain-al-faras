@@ -441,7 +441,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261224.0010';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261224.0110';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -787,7 +787,7 @@ function setStatus(id,s){var o=findO(id);if(!o||!U||U.role!='admin')return;
   var back=function(){var el=document.getElementById('ss');if(el&&o)el.value=o.status};
   if(o.status==s)return;
   if(settled(o)){back();toast('الطلب مسوّى، لا يمكن تغيير حالته. تراجع عن التسوية أولاً');return}
-  if(/^(out|delivered|failed)$/.test(s)&&!o.driver){back();toast(s=='delivered'?'عيّن المندوب أولاً، أو اضغط «استلمه الزبون من المكتب»':'عيّن المندوب أولاً، ثم غيّر الحالة');return}
+  if(/^(out|delivered|failed)$/.test(s)&&!usr(o.driver)){back();toast(s=='delivered'?'عيّن المندوب أولاً، أو اضغط «استلمه الزبون من المكتب»':'عيّن المندوب أولاً، ثم غيّر الحالة');return}
   ask('تغيير حالة '+id+' من «'+ST[o.status]+'» إلى «'+ST[s]+'»؟'+(s=='pending'&&o.driver?' سيُزال المندوب المعيّن.':''),function(){
     var x=findO(id);if(!x)return;x.status=s;if(s=='pending')x.driver='';if(x.pk&&s!='delivered'){delete x.pk;x.comm=null;x.drv=null;autoComm(x)}lg(x,{s:'status',to:s});save();closeSheet();HL=id;render();HL='';toast('تم تغيير الحالة إلى «'+ST[s]+'»')},'pri','تغيير الحالة')}
 /* a delivered order that names no driver (from before the status needed one): its cash is in nobody's account until the admin says who delivered it */
@@ -820,11 +820,12 @@ function cancelSheet(id){var o=findO(id);if(!o||!U||U.role!='admin'||!canCancel(
   '<button type="button" class="btn bad big block" id="cy" data-id="'+esc(o.id)+'" onclick="doCancel(this.dataset.id)" disabled>تأكيد الإلغاء</button>')}
 function pickCR(b){CR=CANCEL_REASONS[+b.dataset.i];[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b)});document.getElementById('cy').disabled=false}
 function doCancel(id){var o=findO(id);if(!o||!CR||!canCancel(o))return;o.prev=o.status;o.status='cancelled';o.cr=CR;lg(o,{s:'cancelled',r:CR});save();closeSheet();HL=id;render();HL='';toast('أُلغي الطلب '+id)}
-function restoreOrder(id){var o=findO(id);if(!o||o.status!='cancelled')return;var s=o.driver?'out':(o.prev=='request'?'request':'pending');
+function restoreOrder(id){var o=findO(id);if(!o||o.status!='cancelled')return;var s=usr(o.driver)?'out':(o.prev=='request'?'request':'pending');
   ask('إعادة الطلب '+id+' '+(s=='out'?'إلى المندوب '+un(o.driver)+' (مع المندوب)':s=='request'?'إلى طلبات الشحن':'إلى المخزن')+'؟',function(){
-    var x=findO(id);if(!x||x.status!='cancelled')return;x.status=s;x.cr='';x.prev='';x.back=0;if(x.pk){delete x.pk;x.comm=null;x.drv=null;autoComm(x)}lg(x,{s:'restored'});save();closeSheet();HL=id;render();HL='';toast('أُعيد الطلب '+id)},'pri','إعادة الطلب')}
+    var x=findO(id);if(!x||x.status!='cancelled')return;x.status=s;if(s!='out')x.driver='';x.cr='';x.prev='';x.back=0;if(x.pk){delete x.pk;x.comm=null;x.drv=null;autoComm(x)}lg(x,{s:'restored'});save();closeSheet();HL=id;render();HL='';toast('أُعيد الطلب '+id)},'pri','إعادة الطلب')}
 /* undo a settlement: its orders go back to the open accounts. Refused when some of them were already archived with the month. */
 function unsettle(k){if(doneWait(function(){unsettle(k)}))return;var x=(S.setl||[]).filter(function(r){return r.k==k})[0];if(!x||!U||U.role!='admin')return;
+  if(!usr(x.u)){toast('حساب '+x.name+' محذوف، ولا يمكن التراجع عن تسويته');return}
   var f=x.role=='driver'?'dp':'sp',hit=S.orders.filter(function(o){return o[f]==x.t});
   if(hit.length<x.n){toast('بعض طلبات هذه التسوية أُرشفت مع الشهر، ولا يمكن التراجع عنها');return}
   ask('التراجع عن تسوية '+num(Math.abs(x.amt))+' د.ل مع '+x.name+'؟ تعود '+hit.length+' طلبات إلى الحسابات المفتوحة.',function(){
@@ -1053,8 +1054,15 @@ function addUser(){var g=function(i){return document.getElementById(i).value.tri
   if(S.users.some(function(a){return a.u.toLowerCase()==u})){toast('اسم المستخدم موجود مسبقاً');return}
   if(CLOUD){userCloud(u,g('up'),{name:g('un'),role:g('ur'),ph:g('uf')},'تمت إضافة الحساب');return}
   S.users.push({u:u,p:g('up'),role:g('ur'),name:g('un'),ph:g('uf')});save();render();toast('تمت إضافة الحساب')}
-function delUser(u){if(S.orders.some(function(o){return o.store==u||o.driver==u})){toast('لا يمكن حذف حساب له طلبات مفتوحة. غيّر كلمة مروره لإيقافه.');return}
-  ask('حذف هذا الحساب؟ لن يستطيع صاحبه الدخول بعدها.',function(){
+/* what still ties an account to the work: a driver's parcels or unsettled cash, a store's unfinished orders. Finished orders do not stop a deletion. */
+function openOf(u){return S.orders.filter(function(o){return (o.store==u&&!finOrd(o))||(o.driver==u&&(o.status=='out'||o.status=='failed'||(o.status=='delivered'&&!o.dp)))})}
+/* deleted accounts that this month's orders still name: they stay in the finance tables */
+function gone(k){var r=[];S.orders.forEach(function(o){var u=o[k];if(u&&!usr(u)&&!r.some(function(x){return x.u==u}))r.push({u:u,name:un(u)})});return r}
+function delUser(u){if(doneWait(function(){delUser(u)}))return;var a=usr(u),l=openOf(u);if(!a||a.role=='admin')return;
+  if(l.length){toast('لا يمكن حذف '+a.name+' قبل إنهاء '+(l.length==1?'الطلب ':'الطلبات ')+l.slice(0,3).map(function(o){return o.id}).join('، ')+(l.length>3?' و'+(l.length-3)+' غيرها':'')+'. لإيقافه الآن غيّر كلمة مروره.');return}
+  ask('حذف حساب '+a.name+'؟ لن يستطيع صاحبه الدخول بعدها. تبقى طلباته السابقة محفوظة باسمه.',function(){
+    if(openOf(u).length){toast('وصلت طلبات جديدة لهذا الحساب، راجعها أولاً');return}
+    S.orders.forEach(function(o){if(o.store==u||o.driver==u)stamp(o)});save();
     if(CLOUD){DB.doc('users/'+u).delete().then(function(){render();toast('تم حذف الحساب')},function(e){toast('تعذّر الحذف: '+fbErr(e))});return}
     S.users=S.users.filter(function(a){return a.u!=u});save();render()},'danger','حذف')}
 function showPw(u){var a=S.users.filter(function(x){return x.u==u})[0];if(!a)return;
@@ -1539,7 +1547,7 @@ function vAdmin(){
     '<div class="tools"><div class="sr">'+search()+drvFilter()+'</div>'+chips(S.orders)+'</div><div id="ol">'+listHtml()+'</div>'}
   if(T=='fin'){
     var dl=S.orders.filter(function(o){return o.status=='delivered'}),rt=S.orders.filter(function(o){return o.status=='returned'}),zr={},
-        dr=S.users.filter(function(u){return u.role=='driver'}),st=S.users.filter(function(u){return u.role=='store'});
+        dr=S.users.filter(function(u){return u.role=='driver'}).concat(gone('driver')),st=S.users.filter(function(u){return u.role=='store'}).concat(gone('store'));
     dl.forEach(function(o){var k=znm(o),r=zr[k]=zr[k]||{n:0,f:0,c:0,d:0};r.n++;r.f+=o.fee;r.c+=(+o.comm||0);r.d+=(+o.drv||0)});
     var zk=Object.keys(zr),act=S.orders.filter(function(o){return o.status=='request'||o.status=='pending'||o.status=='out'}).length;
     return pg('المالية','كشف '+pl(S.period))+

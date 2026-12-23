@@ -394,6 +394,19 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     }
   }
 
+  { // S14: a driver whose only order is delivered and settled with him (the store still waits for its cash) can be deleted
+    const x = await newPage(browser, baseSeed({ docs: {
+      'users/driver9': { name: 'محمود', role: 'driver', uid: 'u9', ph: '0921000009' }, 'logins/driver9': { v: 1 },
+      'orders/AF-1050': { id: 'AF-1050', store: 'store1', cust: 'زبون', phone: '0912345678', addr: 'طرابلس', map: '', note: '', zone: 'sub', zname: 'ضواحي طرابلس', cod: 813, fee: 25, comm: 25, drv: 0, status: 'delivered', driver: 'driver9', ar: '', ts: now, dp: now, log: [{ s: 'created', t: now }] } } }));
+    await login(x.page, 'admin', 'secret123'); await x.page.waitForTimeout(500);
+    await x.page.evaluate(() => { T = 'users'; render(); }); await x.page.waitForTimeout(500);
+    await x.page.evaluate(() => delUser('driver9')); await x.page.waitForSelector('#ay', { timeout: 3000 }); await x.page.click('#ay'); await x.page.waitForTimeout(500);
+    const s9 = await F(x.page), o9 = s9.docs['orders/AF-1050'];
+    check('S14 the account is deleted, its order keeps the name, status and settlement', !s9.docs['users/driver9'] && o9.dnm === 'محمود' && o9.status === 'delivered' && o9.dp === now && o9.driver === 'driver9', o9);
+    check('S14b the name still shows, and no page errors', await x.page.evaluate(() => un('driver9')) === 'محمود' && x.page.errs.length === 0, x.page.errs);
+    await x.ctx.close();
+  }
+
   await browser.close();
   results.forEach(r => console.log(r));
   console.log(failures ? failures + ' FAILED' : 'ALL CLOUD CHECKS PASSED');
