@@ -136,6 +136,17 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
     const dsh = await q.locator('#prt .dsh').innerText();
     check('driver sheet from 16:00: only the order handed over at 16:20, and no time on each order', dsh.includes('AF-2005') && !dsh.includes('AF-2004') && !dsh.includes('16:20') && !dsh.includes('وقت الاستلام'), dsh.slice(0, 260));
     check('driver sheet header shows the times of the range', dsh.includes('16:00') && dsh.includes('23:59'));
+    // delivered sheet: only what he delivered, by delivery time, with his pay and the office amount
+    await q.evaluate(() => { document.getElementById('prt').innerHTML = ''; const n = Date.now(), y = n - 2 * 864e5, z = S.zones[0];
+      const mk = (id, t, x) => Object.assign({ id, store: 'store1', cust: 'زبون ' + id, phone: '0915550', addr: '', map: '', note: '', zone: z.id, zname: z.name, cod: 100, fee: 15, comm: 5, drv: 10, status: 'delivered', driver: 'driver1', ar: '', ts: y, log: [{ s: 'created', t: y }, { s: 'assigned', d: 'driver1', t: y }, { s: 'delivered', t }] }, x);
+      S.orders.push(mk('AF-2101', n), mk('AF-2102', n, { dp: n, sp: n, cod: 60 }), mk('AF-2103', y), mk('AF-2104', n, { driver: 'driver2' }), mk('AF-2105', n, { comm: null, drv: null, cod: 40 })); save(); printSheet('driver'); });
+    check('the full driver sheet offers its own last print', (await q.locator('#plp button').count()) === 1);
+    await q.selectOption('#pdr', 'driver1'); await q.selectOption('#pty', 'dl');
+    check('last print is kept per driver and per kind', (await q.locator('#plp button').count()) === 0);
+    await q.click('.sheet button.pri:has-text("طباعة")'); await q.waitForTimeout(200);
+    const dv = await q.locator('#prt .dsh').innerText(), ft = await q.locator('#prt tfoot td').evaluateAll(t => t.map(x => x.textContent));
+    check('delivered sheet: what he delivered today, settled or not; not other days, drivers or states', ['AF-2101', 'AF-2102', 'AF-2105'].every(i => dv.includes(i)) && !/AF-2103|AF-2104|AF-2004|AF-2005/.test(dv), dv.slice(0, 80));
+    check('delivered sheet totals: collected 200, pay 20, office 140 (no-commission order left out and noted)', JSON.stringify(ft.slice(0, 4)) === JSON.stringify(['المجموع', '200', '20', '140']) && dv.includes('بدون عمولة'), ft);
   }
   await browser.close();
   if (errors.length) { console.log(errors.join('\n')); console.log('DELIVERY FAILED'); process.exit(1); }

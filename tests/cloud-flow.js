@@ -286,7 +286,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await page.click('nav.nav button:has-text("المستخدمون")'); await page.waitForTimeout(300);
     await page.click('button:has-text("النسخ التلقائية")'); await page.waitForSelector('#bkl .urow', { timeout: 4000 });
     check('S11j the backups sheet lists the full and the price backups', (await page.locator('#bkl .urow').count()) === 2);
-    await page.click('#bkl button:has-text("استرجاع")'); await page.click('#ay'); await page.waitForTimeout(400);
+    await page.click('#bkl button:text-is("استرجاع")'); await page.click('#ay'); await page.waitForTimeout(400);
     s = await F(page);
     check('S11k prices restored from the daily backup', s.docs['meta/config'].zones.length > 50, s.docs['meta/config'].zones.length);
     check('S11l no page errors', page.errs.length === 0, page.errs);
@@ -372,6 +372,13 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await p.evaluate(() => { closeSheet(); render(); save(); }); await p.waitForTimeout(300);
     s = await F(p);
     check('S13h browsing closed months changes nothing', s.docs['orders/AF-0101'].ar === '2026-10' && !(await p.evaluate(() => S.orders.some(x => x.id === 'AF-0101'))));
+    // the delivered sheet reaches into closed months
+    await p.evaluate(() => { window.print = () => {}; T = 'orders'; render(); printSheet('driver'); }); await p.selectOption('#pdr', 'driver1'); await p.selectOption('#pty', 'dl');
+    await p.fill('#pf', await p.evaluate(() => ymdv(Date.now() - 80 * 864e5)));
+    await p.evaluate(() => { S.archive[0].label = '2026-10'; const f = document.getElementById('pf'); if (f.value > '2026-10-01') f.value = '2026-10-01'; });
+    await p.click('.sheet button.pri:has-text("طباعة")'); await p.waitForTimeout(500);
+    const dvs = await p.locator('#prt .dsh').innerText();
+    check('S13m the delivered sheet includes a closed month', dvs.includes('AF-0101') && !dvs.includes('AF-0102') && !dvs.includes('AF-4001'), dvs.slice(0, 90));
     check('S13i no page errors (admin)', p.errs.length === 0, p.errs);
     const state = s.docs; await ad.ctx.close();
     for (const [u, pw, other] of [['store1', 'store123', 'driver1'], ['driver1', 'drv123', 'store1']]) {
