@@ -178,6 +178,8 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:36px;backgroun
 .qa .btn{flex-direction:column;gap:4px;min-height:64px;padding:6px 2px;font-size:12.5px;line-height:1.3;text-align:center}
 .wait{display:flex;flex-wrap:wrap;gap:8px}
 .wait .btn{flex:1 1 150px;min-height:44px;padding:0 10px;font-size:13px}
+.tell{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.tell .btn{min-height:44px}
 .sr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,146px);gap:8px}
 .sr select{font-size:14px;padding-inline:12px 32px}
 
@@ -322,7 +324,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 .lh{display:grid;justify-items:center;gap:8px;text-align:center}
 .lh .logo{width:min(64vw,236px);height:auto}
 .lh h1{font-family:var(--display);font-weight:700;font-size:clamp(34px,10vw,42px);line-height:1.35}
-.lbody{max-width:460px;margin:0 auto;display:grid;gap:14px;padding-bottom:28px}
+.in.lbody{max-width:460px;margin:0 auto;display:grid;gap:14px;padding-bottom:28px}
 .lform{display:grid;gap:14px;box-shadow:var(--shadow)}
 .lform .ct{margin:0;font-size:17px}
 .demo{display:grid;gap:8px;justify-items:center}
@@ -438,7 +440,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261223.1710';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261223.1730';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -611,6 +613,22 @@ function dg(p){return String(p).replace(/[^\d+]/g,'')}
 function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:''}
 function mapUrl(o){return safeUrl(o.map)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.addr+' '+znm(o))}
 function wa(o){var n=String(o.phone).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'');return 'https://wa.me/218'+n+'?text='+encodeURIComponent(msgFor(o))}
+/* telling the customer that the order is with a driver. A web page cannot send by itself: it opens WhatsApp or SMS with the text written.
+   The admin's tap is kept in the order log; a driver's tap is kept on his phone (the rules let him change an order only by finishing it).
+   Asked for once per assignment, and only for two days after it. */
+var TOLD=null;
+function toldMap(){if(!TOLD){try{TOLD=JSON.parse(localStorage.getItem('af_told')||'{}')||{}}catch(e){TOLD={}}}return TOLD}
+function needTell(o){if(o.status!='out'||!o.driver||!uph(o.driver))return false;var t=lt(o,'assigned');return !!t&&Date.now()-t<1728e5&&lt(o,'told')<t&&toldMap()[o.id]!==t}
+function told(id){var o=findO(id);if(!o||!U||!needTell(o))return;var m=toldMap(),t=lt(o,'assigned');m[id]=t;
+  Object.keys(m).forEach(function(k){if(Date.now()-m[k]>1728e5)delete m[k]});try{localStorage.setItem('af_told',JSON.stringify(m))}catch(e){}
+  if(U.role=='admin'){lg(o,{s:'told'});save()}
+  setTimeout(function(){if(!U)return;if(document.getElementById('tells'))tellSheet();else if(!SH)render()},400)}
+function smsUrl(o){var n=String(o.phone).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'');
+  return 'sms:+218'+n+'?&body='+encodeURIComponent('عين الفرس: طلبك '+o.id+' مع المندوب '+un(o.driver)+' '+uph(o.driver))}
+function tellHtml(o){return '<div class="tell"><a class="btn pri" target="_blank" rel="noopener" href="'+esc(wa(o))+'" data-id="'+esc(o.id)+'" onclick="told(this.dataset.id)">'+ic('chat',18)+'تبليغ الزبون</a><a class="btn" href="'+esc(smsUrl(o))+'" data-id="'+esc(o.id)+'" onclick="told(this.dataset.id)" aria-label="تبليغ الزبون برسالة SMS">SMS</a></div>'}
+function tellSheet(){var l=S.orders.filter(needTell);if(!l.length){closeSheet();render();toast('تم تبليغ جميع الزبائن');return}
+  openSheet(shHead('تبليغ الزبائن ('+l.length+')')+'<p class="mu" style="margin:0 0 6px">اضغط على زر كل زبون لفتح رسالة جاهزة فيها كود الطلب ورقم المندوب، ثم أرسلها وعد إلى الزبون التالي.</p><div id="tells">'+
+    l.map(function(o){return '<div class="urow" style="display:grid;gap:10px"><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu"><span class="ltr">'+esc(o.id)+'</span>، مع '+esc(un(o.driver))+'</span></div>'+tellHtml(o)+'</div>'}).join('')+'</div>')}
 function msgFor(o){var s=o.status,b='مرحباً '+o.cust+'، ',sp=uph(o.store),dp=o.driver?uph(o.driver):'',
     st=sp?'\nرقم المتجر: '+sp:'',dr=dp?'\nرقم المندوب: '+dp:'';
   if(s=='cancelled')return b+'تم إلغاء طلبك رقم '+o.id+'. للاستفسار يرجى التواصل مع '+un(o.store)+'.'+st;
@@ -1327,7 +1345,7 @@ function notiBanner(){if(!U||U.role=='admin'||nState()!='default')return '';try{
 function una(u){var n=un(u);return n=='—'?'مندوب':n}
 function tlHtml(o){
   var steps=(o.log&&o.log.length)?o.log:[{s:'created',t:o.ts||0}];
-  var LG={created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت عمولة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
+  var LG={created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت عمولة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok'],told:['فُتحت رسالة تبليغ الزبون','info']};
   return '<ul class="tl">'+steps.map(function(e){var g=Object.prototype.hasOwnProperty.call(LG,e.s)?LG[e.s]:[esc(e.s),''];/* the log comes from stores and drivers too: an unknown step is plain text, never HTML */
     var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(una(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?' (من الإدارة)':'')+(e.s=='status'?esc(ST[e.to]||''):'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
     return '<li class="'+g[1]+'"><b>'+txt+'</b><span>'+(e.t?fmtT(e.t):esc(o.date||''))+'</span></li>'}).join('')+'</ul>';}
@@ -1415,7 +1433,7 @@ function oc(o,m){
             o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'سُلّم للمتجر</button>':'';
     var tail=o.status=='cancelled'?(needsBack(o)?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('store',16)+'سُلّم للمتجر</button>':'<span class="mu st">'+ic('x',15)+(o.back?'ملغى، وسُلّم للمتجر':'ملغى')+'</span>'):o.status=='delivered'?'<span class="mu st">'+ic('check',15)+'سلّمه '+esc(un(o.driver))+'</span>':
              o.status=='returned'?'<span class="mu st">'+ic('check',15)+'أُرجع للمتجر</span>':sel+act;
-    foot='<div class="oc-f"><span class="mu st">'+ic('store',15)+esc(un(o.store))+'</span>'+tail+'</div>';
+    foot='<div class="oc-f"><span class="mu st">'+ic('store',15)+esc(un(o.store))+'</span>'+tail+'</div>'+(needTell(o)?tellHtml(o):'');
   }else{
     var tail2=o.status=='cancelled'?(needsBack(o)?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'تأكيد استلام الطرد</button>':'<span class="mu st">'+ic('x',15)+(o.back?'أُلغي، وتم استلام الطرد':'أُلغي الطلب')+'</span>'):o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'تأكيد استلام الراجع</button>':
               o.status=='failed'?'<span class="mu st">'+ic('nav',15)+'الشحنة مع المندوب '+esc(un(o.driver))+'</span>':
@@ -1483,9 +1501,9 @@ function vLogin(){return '<div class="lhero"><div class="in lh">'+logo(236)+'<h1
 '<button type="button" class="chp" data-u="driver1" data-p="1234" onclick="fill(this.dataset.u,this.dataset.p)">مندوب</button></div></div></div>')}
 
 function vAdmin(){
-  if(T=='orders'){var nr=S.orders.filter(function(o){return o.status=='request'}).length,nb=S.orders.filter(backWait).length;return pg('الطلبات')+cashCard()+
+  if(T=='orders'){var nr=S.orders.filter(function(o){return o.status=='request'}).length,nb=S.orders.filter(backWait).length,nt=S.orders.filter(needTell).length;return pg('الطلبات')+cashCard()+
     '<div class="qa"><button type="button" class="btn pri" onclick="adminOrderSheet()">'+ic('plus',20)+'طلب جديد</button><button type="button" class="btn" onclick="scanSheet()">'+ic('scan',20)+'مسح الباركود</button><button type="button" class="btn" onclick="printSheet(\'labels\')">'+ic('print',20)+'طباعة البوالص</button><button type="button" class="btn" onclick="printSheet(\'driver\')">'+ic('list',20)+'كشف المندوب</button></div>'+
-    (nr||nb?'<div class="wait">'+(nr?'<button type="button" class="btn ok" onclick="acceptAll()">'+ic('check',18)+'قبول كل الجديدة ('+nr+')</button>':'')+(nb?'<button type="button" class="btn" onclick="backSheet()">'+ic('store',18)+'تسليم الرواجع ('+nb+')</button>':'')+'</div>':'')+
+    (nr||nb||nt?'<div class="wait">'+(nr?'<button type="button" class="btn ok" onclick="acceptAll()">'+ic('check',18)+'قبول كل الجديدة ('+nr+')</button>':'')+(nb?'<button type="button" class="btn" onclick="backSheet()">'+ic('store',18)+'تسليم الرواجع ('+nb+')</button>':'')+(nt?'<button type="button" class="btn" onclick="tellSheet()">'+ic('chat',18)+'تبليغ الزبائن ('+nt+')</button>':'')+'</div>':'')+
     '<div class="tools"><div class="sr">'+search()+drvFilter()+'</div>'+chips(S.orders)+'</div><div id="ol">'+listHtml()+'</div>'}
   if(T=='fin'){
     var dl=S.orders.filter(function(o){return o.status=='delivered'}),rt=S.orders.filter(function(o){return o.status=='returned'}),zr={},
@@ -1606,7 +1624,8 @@ function tk(o){
   '<div class="tk-a">'+ic('pin',17)+'<span>'+esc(o.addr)+'</span></div>'+(o.note?'<div class="note">ملاحظة: '+esc(o.note)+'</div>':'')+
   '<div class="ph"><span class="ltr">'+esc(o.phone)+'</span><button type="button" class="btn sm ghost" data-t="'+esc(o.phone)+'" onclick="copyTxt(this.dataset.t,\'تم نسخ الرقم\')">'+ic('copy',16)+'نسخ</button></div>'+
   '<div class="amts"><div><span>القيمة</span><b>'+(o.cod>0?fm(o.cod):'بدون تحصيل')+'</b></div><div><span>أجرتي</span><b>'+(hasC(o)?fm(o.drv):'لم تُحدد')+'</b></div></div>'+
-  '<div class="acts"><a class="btn" href="tel:'+esc(dg(o.phone))+'">'+ic('phone',18)+'اتصال</a><a class="btn" target="_blank" rel="noopener" href="'+esc(wa(o))+'">'+ic('chat',18)+'واتساب</a><a class="btn" target="_blank" rel="noopener" href="'+esc(mapUrl(o))+'">'+ic('pin',18)+'الخريطة</a></div>'+
+  (needTell(o)?tellHtml(o):'')+
+  '<div class="acts"><a class="btn" href="tel:'+esc(dg(o.phone))+'">'+ic('phone',18)+'اتصال</a><a class="btn" target="_blank" rel="noopener" href="'+esc(wa(o))+'" data-id="'+esc(o.id)+'" onclick="told(this.dataset.id)">'+ic('chat',18)+'واتساب</a><a class="btn" target="_blank" rel="noopener" href="'+esc(mapUrl(o))+'">'+ic('pin',18)+'الخريطة</a></div>'+
   '<div class="decide"><button type="button" class="btn ok big" data-id="'+esc(o.id)+'" data-s="delivered" onclick="setSt(this.dataset.id,this.dataset.s)">'+ic('check',20)+'تم التسليم</button><button type="button" class="btn bad big" data-id="'+esc(o.id)+'" onclick="failSheet(this.dataset.id)">'+ic('x',18)+'فشل</button></div></article>'}
 function vDriver(){
   var l=S.orders.filter(function(o){return o.driver==U.u&&o.status=='out'}),d=S.orders.filter(function(o){return o.driver==U.u&&o.status=='delivered'&&today(lt(o,'delivered'))});
