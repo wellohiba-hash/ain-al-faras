@@ -1287,7 +1287,7 @@ function printDriver(d,r){var l=inHand(d).filter(function(o){var t=asgT(o);retur
   if(!l.length){toast('لا توجد طلبات مع المندوب في هذه الفترة');return false}closeSheet();
   var ot=l.filter(function(o){return o.status=='out'}),rt=l.filter(function(o){return o.status=='failed'}),
       sm=function(x){return x.reduce(function(a,o){return a+(+o.cod||0)},0)};
-  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف الطلبات بعهدة المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>'+rlab(r)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
+  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف الطلبات مع المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>'+rlab(r)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
     '<table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>الهاتف</th><th>المدينة</th><th>التحصيل</th><th>الحالة</th></tr></thead><tbody>'+
     l.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td dir="ltr">'+esc(o.phone)+'</td><td>'+esc(ocity(o))+'</td><td>'+(o.cod>0?num(o.cod):'—')+'</td><td>'+ST[o.status]+'</td></tr>'}).join('')+
     '</tbody></table>'+
