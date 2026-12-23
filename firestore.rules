@@ -91,7 +91,8 @@ service cloud.firestore {
         || (isDriver() && resource.data.driver == me() && resource.data.status == 'out' && request.resource.data.status in ['delivered','failed']
             && changed().hasOnly(['status','reason','log','pod']));
 
-      allow delete: if isAdmin() || (isStore() && resource.data.store == me() && resource.data.status in ['request','pending']);
+      // once a parcel is in the warehouse only the admin can delete its order
+      allow delete: if isAdmin() || (isStore() && resource.data.store == me() && resource.data.status == 'request');
     }
 
     match /setl/{id} {
