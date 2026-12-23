@@ -302,7 +302,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await nb.page.evaluate(() => { window.__fake.opts.noBackups = true; });
     await login(nb.page, 'admin', 'secret123'); await nb.page.waitForTimeout(3800);
     await nb.page.click('nav.nav button:has-text("المستخدمون")'); await nb.page.waitForTimeout(300);
-    check('S11n backups blocked by old rules: a warning, no crash', (await nb.page.locator('text=النسخ التلقائية واقفة').count()) === 1 && nb.page.errs.length === 0, nb.page.errs);
+    check('S11n backups blocked by old rules: a warning, no crash', (await nb.page.locator('text=النسخ التلقائية متوقفة').count()) === 1 && nb.page.errs.length === 0, nb.page.errs);
     await nb.ctx.close();
   }
 
@@ -365,7 +365,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     check('S13e filter inside the closed month', (await p.locator('#ool .oc').count()) === 1);
     await p.click('#ool .oc'); await p.waitForSelector('.sheet .tl');
     const sh = await p.locator('.sheet').innerText();
-    check('S13f the order opens read only, with amounts and history', sh.includes('AF-0101') && sh.includes('250') && sh.includes('للاطلاع بس') && (await p.locator('.sheet input, .sheet select').count()) === 0, sh.slice(0, 120));
+    check('S13f the order opens read only, with amounts and history', sh.includes('AF-0101') && sh.includes('250') && sh.includes('للاطلاع فقط') && (await p.locator('.sheet input, .sheet select').count()) === 0, sh.slice(0, 120));
     await p.evaluate(() => { closeSheet(); openArch('rep'); });
     await p.fill('#ofc', '0099'); await p.click('button:has-text("بحث")'); await p.waitForSelector('.sheet .tl', { timeout: 4000 });
     check('S13g an order is found by code in any closed month', (await p.locator('.sheet').innerText()).includes('AF-0099'));

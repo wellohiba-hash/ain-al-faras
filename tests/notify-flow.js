@@ -28,7 +28,7 @@ const FILE = 'file://' + process.argv[2];
   await admin.click('button:has-text("قبول كل الجديدة")'); await admin.click('.sheet #ay'); await admin.waitForTimeout(200);
   await admin.selectOption('select[aria-label="تعيين مندوب للطلب AF-1001"]', 'driver1'); await admin.waitForTimeout(200);
   await sync(admin, driver); await sync(admin, store);
-  check('driver is told about the order handed to him', (await nlog(driver)).some(t => t.includes('طلب جديد معاك AF-1001')), await nlog(driver));
+  check('driver is told about the order handed to him', (await nlog(driver)).some(t => t.includes('طلب جديد بعهدتك AF-1001')), await nlog(driver));
   check('store is not told when its order goes out', (await nlog(store)).length === 0, await nlog(store));
 
   await admin.click('article[data-oid="AF-1001"] button:has-text("تم التسليم")'); await admin.click('.sheet #ay'); await admin.waitForTimeout(200);

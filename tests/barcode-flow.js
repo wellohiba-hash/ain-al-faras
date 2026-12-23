@@ -111,9 +111,9 @@ const H = (page) => ({
   await h.scanKeys('AF-1001', true);   // Arabic keyboard layout on the PC
   check('Arabic keyboard layout: the scan still reads AF-1001 and receives it', (await h.byId('AF-1001')).status === 'pending', (await h.byId('AF-1001')).status);
   await h.scanKeys('AF-1002'); await h.scanKeys('AF-1002');
-  check('scanning the same parcel twice says it is already in', (await page.locator('.scr').count()) === 3 && (await page.locator('.scr').first().innerText()).includes('في المخزن من قبل'));
+  check('scanning the same parcel twice says it is already in', (await page.locator('.scr').count()) === 3 && (await page.locator('.scr').first().innerText()).includes('في المخزن مسبقاً'));
   await page.fill('#scin', '1002'); await page.press('#scin', 'Enter'); await page.waitForTimeout(200);
-  check('typing the code by hand works and says already in the warehouse', (await page.locator('.scr').first().innerText()).includes('في المخزن من قبل'));
+  check('typing the code by hand works and says already in the warehouse', (await page.locator('.scr').first().innerText()).includes('في المخزن مسبقاً'));
   check('counter shows done and repeated', (await page.locator('.scn').innerText()).includes('تم 2') && (await page.locator('.scn').innerText()).includes('مكرر 2'), await page.locator('.scn').innerText());
   await page.fill('#scin', 'AF-9999'); await page.press('#scin', 'Enter'); await page.waitForTimeout(200);
   check('unknown code is refused', (await page.locator('.scr.k0').first().innerText()).includes('غير موجود'));

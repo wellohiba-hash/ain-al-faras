@@ -55,7 +55,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   check('finance link opens the store\'s unsettled orders', (await page.locator('h1').innerText()).includes('بدون تسوية') && JSON.stringify((await page.locator('#ol .oc').evaluateAll(a => a.map(e => e.dataset.oid))).sort()) === JSON.stringify(['AF-1003', 'AF-1006']));
   await page.click('.urow button:has-text("تسوية")'); await page.click('#ay'); await page.waitForTimeout(600);
   await page.click('#an'); await page.waitForTimeout(150);
-  check('when all are settled, the view says so', (await page.locator('text=كل الطلبات المسلّمة متسوّية').count()) === 1);
+  check('when all are settled, the view says so', (await page.locator('text=جميع الطلبات المسلّمة مسوّاة').count()) === 1);
   // the statement again later, from «آخر التسويات» in المالية; and the store prints its own
   await page.click('nav.nav button:has-text("المالية")'); await page.waitForTimeout(150);
   check('آخر التسويات: each settlement has a «كشف» button', (await page.locator('button[aria-label="طباعة كشف التسوية"]').count()) === 2);
