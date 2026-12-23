@@ -163,7 +163,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     check('S6d undo removes dp (FieldValue.delete) and the setl doc', s.docs['orders/AF-1002'].dp === undefined && setlAfter.length === 0, [s.docs['orders/AF-1002'].dp, setlAfter]);
     // admin creates an order for store1 (counter transaction)
     await tab(page, 'الطلبات');
-    await page.click('button:has-text("طلب جديد لمتجر")'); await page.waitForSelector('#ac');
+    await page.click('button:has-text("طلب جديد")'); await page.waitForSelector('#ac');
     await page.fill('#ac', 'ياسمين'); await page.fill('#ap', '0917777777'); await page.fill('#aa', 'طرابلس - سوق الجمعة'); await page.fill('#acc', '80');
     await page.selectOption('#as', 'store1'); await page.click('.sheet button:has-text("إنشاء الطلب")'); await page.waitForTimeout(600);
     s = await F(page);

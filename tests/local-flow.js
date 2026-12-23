@@ -24,7 +24,7 @@ const FILE = 'file://' + process.argv[2];
   };
   const confirmAsk = async () => { await page.click('.sheet #ay'); await page.waitForTimeout(150); };
   const tab = async (label) => { await page.click('nav.nav button:has-text("' + label + '")'); await page.waitForTimeout(120); };
-  const openDelivered = async () => { await tab('الأرشيف'); await page.click('.amenu:has-text("الطلبيات المسلّمة")'); await page.waitForTimeout(100); await page.click('.oc .lnk'); await page.waitForSelector('.sheet'); };
+  const openDelivered = async () => { await tab('الأرشيف'); await page.click('.amenu:has-text("الطلبات المسلّمة")'); await page.waitForTimeout(100); await page.click('.oc .lnk'); await page.waitForSelector('.sheet'); };
   const orders = async () => (await st()).orders;
 
   // 1. store creates an order
@@ -116,7 +116,7 @@ const FILE = 'file://' + process.argv[2];
 
   // 9. admin creates an order for a store, then edits it
   await tab('الطلبات');
-  await page.click('button:has-text("طلب جديد لمتجر")');
+  await page.click('button:has-text("طلب جديد")');
   await page.waitForSelector('#ac');
   await page.fill('#ac', 'سالم البرعصي'); await page.fill('#ap', '0918887766'); await page.fill('#aa', 'الزاوية - شارع الجمهورية'); await page.fill('#acc', '60');
   await page.selectOption('#as', 'store1');

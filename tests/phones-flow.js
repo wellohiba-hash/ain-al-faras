@@ -46,7 +46,7 @@ const FILE = 'file://' + process.argv[2];
 
   // 3. a store without a phone cannot get new orders; a driver without a phone cannot be assigned
   await tab('الطلبات');
-  await page.click('button:has-text("طلب جديد لمتجر")'); await page.waitForSelector('.sheet #as');
+  await page.click('button:has-text("طلب جديد")'); await page.waitForSelector('.sheet #as');
   check('store list marks the store without a phone', (await page.locator('#as option:has-text("(بدون رقم)")').count()) === 1);
   const fillAdm = async (store, cust, ph) => { await page.selectOption('#as', store); await page.fill('#ac', cust); await page.fill('#ap', ph); await page.fill('#aa', 'طرابلس - قرجي'); await page.click('.sheet button:has-text("إنشاء الطلب")'); await page.waitForTimeout(250); };
   await fillAdm('store2', 'زبون أ', '0914440001');

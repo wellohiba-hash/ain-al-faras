@@ -56,7 +56,7 @@ const FILE = 'file://' + process.argv[2];
   await tab('الطلبات');
   check('nav dot counts the four requests', (await page.locator('nav.nav .dot').first().innerText()) === '4', await page.locator('nav.nav .dot').allInnerTexts());
   check('request chip shows 4', (await page.locator('.chp:has-text("طلب شحن")').innerText()).includes('4'));
-  check('bulk accept button shows the count', (await page.locator('button:has-text("قبول كل طلبات الشحن (4)")').count()) === 1);
+  check('bulk accept button shows the count', (await page.locator('button:has-text("قبول كل الجديدة (4)")').count()) === 1);
   check('a request card has no driver picker', (await page.locator('select[aria-label^="تعيين مندوب"]').count()) === 0);
   check('admin sees a request accept button on the card', (await page.locator('#ol button:has-text("قبول الطلب")').count()) === 4);
 
@@ -73,10 +73,10 @@ const FILE = 'file://' + process.argv[2];
   check('empty search shows all four', (await cards()) === 4, await cards());
 
   // 4. bulk accept all four into the warehouse
-  await page.click('button:has-text("قبول كل طلبات الشحن (4)")'); await confirmAsk();
+  await page.click('button:has-text("قبول كل الجديدة (4)")'); await confirmAsk();
   s = await st();
   check('bulk accept moves all requests to المخزن (pending)', s.orders.every(o => o.status === 'pending') && s.orders.every(o => o.log.some(e => e.s === 'accepted')), s.orders.map(o => o.status));
-  check('no request left after bulk accept', (await page.locator('button:has-text("قبول كل طلبات الشحن")').count()) === 0);
+  check('no request left after bulk accept', (await page.locator('button:has-text("قبول كل الجديدة")').count()) === 0);
 
   // 5. assign: the warehouse order goes to a driver (مع المندوب)
   await page.selectOption('select[aria-label="تعيين مندوب للطلب AF-1001"]', 'driver1'); await page.waitForTimeout(200);
@@ -93,8 +93,8 @@ const FILE = 'file://' + process.argv[2];
   check('admin delivers a driver order; logged as admin', (await byId('AF-1001')).status === 'delivered' && (await byId('AF-1001')).log.some(e => e.s === 'delivered' && e.by === 'admin'), (await byId('AF-1001')).status);
   check('a delivered order leaves the orders list', (await page.locator('#ol article[data-oid="AF-1001"]').count()) === 0);
   await tab('الأرشيف');
-  check('archive opens on a menu: delivered, not settled with the store, returns, reports', (await page.locator('.amenu').count()) === 4 && (await page.locator('.amenu:has-text("الطلبيات المسلّمة")').innerText()).includes('1'));
-  await page.click('.amenu:has-text("الطلبيات المسلّمة")'); await page.waitForTimeout(120);
+  check('archive opens on a menu: delivered, not settled with the store, returns, reports', (await page.locator('.amenu').count()) === 4 && (await page.locator('.amenu:has-text("الطلبات المسلّمة")').innerText()).includes('1'));
+  await page.click('.amenu:has-text("الطلبات المسلّمة")'); await page.waitForTimeout(120);
   check('delivered list shows the delivered order', (await page.locator('#ol article[data-oid="AF-1001"]').count()) === 1 && (await cards()) === 1, await cards());
   await page.click('article[data-oid="AF-1001"] .lnk'); await page.waitForSelector('.sheet .tl');
   check('timeline says the admin delivered it', (await page.locator('.sheet .tl').innerText()).includes('تم التسليم (من الإدارة)'));
@@ -186,7 +186,7 @@ const FILE = 'file://' + process.argv[2];
   await logout();
   await login('admin', 'admin123');
   await tab('الطلبات');
-  await page.click('button:has-text("تسليم الرواجع للمتاجر (1)")'); await page.waitForSelector('.sheet');
+  await page.click('button:has-text("تسليم الرواجع (1)")'); await page.waitForSelector('.sheet');
   await page.click('.sheet button:has-text("تم تسليم الكل")'); await confirmAsk();
   check('bulk handover returns the failed parcel to the store', (await byId('AF-1003')).status === 'returned' && (await byId('AF-1003')).log.some(e => e.s === 'returned' && e.by === 'admin'), (await byId('AF-1003')).status);
   check('nothing left to hand back', (await page.locator('button:has-text("تسليم الرواجع للمتاجر")').count()) === 0);

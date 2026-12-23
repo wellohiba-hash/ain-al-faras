@@ -69,6 +69,7 @@ const FILE = 'file://' + process.argv[2];
   await tab('الأسعار');
   check('Prices: Tripoli areas have editable price inputs', (await page.locator('#z' + OLD).count()) === 1 && (await page.locator('#z' + JAN).count()) === 1);
   check('Prices: no zone price is locked', (await page.locator('.zc input[disabled]').count()) === 0);
+  await page.evaluate(() => document.querySelectorAll('.zgrp').forEach(g => { g.open = true; }));
   await page.fill('#z' + OLD, '18');
   await page.click('button.pri[data-id="' + OLD + '"]'); await page.waitForTimeout(150);
   s = await st();
@@ -100,7 +101,7 @@ const FILE = 'file://' + process.argv[2];
   // 7. admin: new order and edit both use the two boxes
   await login('admin', 'admin123');
   await tab('الطلبات');
-  await page.click('button:has-text("طلب جديد لمتجر")'); await page.waitForSelector('#ac');
+  await page.click('button:has-text("طلب جديد")'); await page.waitForSelector('#ac');
   check('admin new order: all cities listed, Tripoli opens with its areas', (await optVals('#azc')).length === 74 && (await areaHidden('az')) === false && (await optVals('#az')).length === 48, [(await optVals('#azc')).length, await optVals('#az')]);
   await page.selectOption('#azc', 'مصراتة');
   check('admin new order: Misrata hides the area box, zone x1', (await areaHidden('az')) === true && (await page.inputValue('#az')) === 'x1', await page.inputValue('#az'));
@@ -220,6 +221,7 @@ const FILE = 'file://' + process.argv[2];
     check('a share typed by hand is kept', o.comm === 12, o.comm);
     // prices tab: the share shows and can be changed or removed
     await p3.click('nav.nav button:has-text("الأسعار")'); await p3.waitForTimeout(100);
+    await p3.evaluate(() => document.querySelectorAll('.zgrp').forEach(g => { g.open = true; }));
     check('prices tab shows the fixed share', (await p3.locator('.zc:has-text("درج") .oc').innerText()).includes('20'));
     await p3.click('.zc:has-text("درج") .oc'); await p3.fill('#ocx', ''); await p3.click('.sheet button:has-text("حفظ")'); await p3.waitForTimeout(100);
     await p3.click('.zc:has-text("غدامس") .oc'); await p3.fill('#ocx', '25'); await p3.click('.sheet button:has-text("حفظ")'); await p3.waitForTimeout(100);

@@ -30,7 +30,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   await item.click(); await page.waitForTimeout(150);
   check('lists exactly the delivered orders not settled with the store', JSON.stringify((await page.locator('#ol .oc').evaluateAll(a => a.map(e => e.dataset.oid))).sort()) === JSON.stringify(['AF-1001', 'AF-1002', 'AF-1003', 'AF-1006']));
   const rows = await page.locator('.urow').allInnerTexts();
-  check('one row per store with its amount (store1 170, store2 165) and its oldest date', rows.every(r => /أقدمها \d{2}\/\d{2}\/\d{4}/.test(r)) && rows.length === 2 && rows.some(r => r.includes('متجر النور') && r.includes('170') && r.includes('2 طلبية')) && rows.some(r => r.includes('متجر الأناقة') && r.includes('165')), rows);
+  check('one row per store with its amount (store1 170, store2 165) and its oldest date', rows.every(r => /أقدمها \d{2}\/\d{2}\/\d{4}/.test(r)) && rows.length === 2 && rows.some(r => r.includes('متجر النور') && r.includes('170') && r.includes('2 طلب')) && rows.some(r => r.includes('متجر الأناقة') && r.includes('165')), rows);
   await page.click('.nsb:has-text("متجر النور")'); await page.waitForTimeout(150);
   check('tapping a store shows only its orders', JSON.stringify((await page.locator('#ol .oc').evaluateAll(a => a.map(e => e.dataset.oid))).sort()) === JSON.stringify(['AF-1001', 'AF-1002']));
   await page.evaluate(() => { window.print = () => {}; });
@@ -55,7 +55,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   check('finance link opens the store\'s unsettled orders', (await page.locator('h1').innerText()).includes('بدون تسوية') && JSON.stringify((await page.locator('#ol .oc').evaluateAll(a => a.map(e => e.dataset.oid))).sort()) === JSON.stringify(['AF-1003', 'AF-1006']));
   await page.click('.urow button:has-text("تسوية")'); await page.click('#ay'); await page.waitForTimeout(600);
   await page.click('#an'); await page.waitForTimeout(150);
-  check('when all are settled, the view says so', (await page.locator('text=كل الطلبيات المسلّمة متسوّية').count()) === 1);
+  check('when all are settled, the view says so', (await page.locator('text=كل الطلبات المسلّمة متسوّية').count()) === 1);
   // the statement again later, from «آخر التسويات» in المالية; and the store prints its own
   await page.click('nav.nav button:has-text("المالية")'); await page.waitForTimeout(150);
   check('آخر التسويات: each settlement has a «كشف» button', (await page.locator('button[aria-label="طباعة كشف التسوية"]').count()) === 2);
@@ -82,7 +82,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
       for (let i = 0; i < 250; i++) d.orders.push({ id: 'AF-' + (1001 + i), store: 'store1', cust: 'زبون باسم طويل جداً جداً للتجربة رقم ' + i, phone: '0912345678', addr: 'طرابلس - شارع طويل جداً قرب المسجد والصيدلية والمدرسة', map: '', note: '', zone: z.id, zname: z.name, cod: 100, fee: 15, comm: 5, drv: 10, status: 'delivered', driver: 'driver1', ar: '', ts: now - i * 60000, log: [{ s: 'created', t: now - i * 60000 }] });
       d.next = 1251; localStorage.setItem('af_v1', JSON.stringify(d)); });
     await q.reload(); await q.fill('#lu', 'admin'); await q.fill('#lp', 'admin123'); await q.click('.lform button[type=submit]'); await q.waitForSelector('nav.nav');
-    await q.click('nav.nav button:has-text("الأرشيف")'); await q.click('.amenu:has-text("الطلبيات المسلّمة")'); await q.waitForTimeout(150);
+    await q.click('nav.nav button:has-text("الأرشيف")'); await q.click('.amenu:has-text("الطلبات المسلّمة")'); await q.waitForTimeout(150);
     const n1 = await q.locator('#ol .oc').count(), btn = await q.locator('button.more').innerText();
     await q.click('button.more'); await q.waitForTimeout(100); const n2 = await q.locator('#ol .oc').count();
     await q.fill('#q', 'رقم 249'); await q.waitForTimeout(150); const n3 = await q.locator('#ol .oc').count();
