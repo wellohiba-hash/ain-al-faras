@@ -55,6 +55,17 @@ const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== un
   check('O12 a settled pickup counts as finished', await p.evaluate(() => finOrd(findO('AF-1001'))));
   const csv = await p.evaluate(() => { let t = ''; const f = saveFile; saveFile = (n, x) => { t = x; }; exportCsv(); saveFile = f; return t; });
   check('O13 a name that starts like a formula is exported as text, phones stay as typed', csv.includes("'=HYPERLINK") && csv.includes('+218912345678') && !csv.includes("'+218") && csv.includes('استلام من المكتب'));
+  // layout: orders start high on a phone, a repeated city is written once, the label carries the company and fits its paper
+  const v = await p.evaluate(() => { closeSheet(); T = 'orders'; F = ''; findO('AF-1003').addr = ' ' + znm(findO('AF-1003')); render(); window.scrollTo(0, 0);
+    return { top: Math.round(document.querySelector('#ol .oc').getBoundingClientRect().top), addr: document.querySelector('[data-oid="AF-1003"] .addr').innerText.trim(), z: znm(findO('AF-1003')), back: document.querySelectorAll('.wait .btn').length, wide: document.documentElement.scrollWidth <= 390 }; });
+  check('O19 the first order starts in the top 45% of a phone screen, and nothing overflows', v.top < 380 && v.wide, v);
+  check('O20 a city typed again as the address is shown once', v.addr === v.z);
+  await p.evaluate(() => printNow(lblHtml(findO('AF-1003')))); await p.emulateMedia({ media: 'print' }); await p.setViewportSize({ width: 359, height: 520 });
+  const lb = await p.evaluate(() => { const l = document.querySelector('#prt .lbl'), h = l.querySelector('.lb-h'); return { t: h.innerText, fit: h.scrollWidth <= h.clientWidth && l.scrollWidth <= l.clientWidth && l.offsetHeight < 520, city: l.querySelector('.lb-to').innerText.split(znm(findO('AF-1003'))).length - 1 }; });
+  check('O21 the label shows the company name and phone, fits, and names the city once', lb.t.includes('شركة عين الفرس') && lb.t.includes('0910022099') && lb.fit && lb.city === 1, lb);
+  await p.emulateMedia({ media: 'screen' }); await p.setViewportSize({ width: 390, height: 844 });
+  await p.evaluate(() => { T = 'zones'; render(); });
+  check('O22 the price list comes before the commission tool', await p.evaluate(() => !!(document.getElementById('zgs').compareDocumentPosition(document.getElementById('bulk')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   // deleting an account: open work stops it, finished orders do not
   await p.evaluate(() => { delUser('driver1'); });
   check('O15 a driver who still holds parcels cannot be deleted, and the order is named', await p.locator('#ay').count() === 0 && await p.evaluate(() => !!usr('driver1') && document.body.innerText.includes('AF-1003')));

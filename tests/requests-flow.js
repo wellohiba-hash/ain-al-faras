@@ -186,6 +186,7 @@ const FILE = 'file://' + process.argv[2];
   await logout();
   await login('admin', 'admin123');
   await tab('الطلبات');
+  await page.click('.chp:has-text("الرواجع")'); await page.waitForTimeout(100);
   await page.click('button:has-text("تسليم الرواجع (1)")'); await page.waitForSelector('.sheet');
   await page.click('.sheet button:has-text("تم تسليم الكل")'); await confirmAsk();
   check('bulk handover returns the failed parcel to the store', (await byId('AF-1003')).status === 'returned' && (await byId('AF-1003')).log.some(e => e.s === 'returned' && e.by === 'admin'), (await byId('AF-1003')).status);
