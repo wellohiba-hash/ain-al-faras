@@ -438,7 +438,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261223.1600';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261223.1620';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -1213,7 +1213,7 @@ function asgT(o){var t=0;(o.log||[]).forEach(function(e){if(e.s=='assigned'&&e.d
 function printSheet(kind){var td=ymdv(Date.now()),drs=S.users.filter(function(u){return u.role=='driver'});
   if(kind=='driver'&&!drs.length){toast('لا يوجد مندوبون');return}
   openSheet(shHead(kind=='driver'?'كشف المندوب':'طباعة البوالص')+
-    (kind=='driver'?'<div class="f"><label for="pdr">المندوب</label><select id="pdr" onchange="pkind()">'+drs.map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div><div class="f"><label for="pty">نوع الكشف</label><select id="pty" onchange="pkind()"><option value="all">كل الطلبات اللي استلمها</option><option value="dl">الطلبات اللي سلّمها بس</option></select></div>':'')+
+    (kind=='driver'?'<div class="f"><label for="pdr">المندوب</label><select id="pdr" onchange="pkind()">'+drs.map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div><div class="f"><label for="pty">نوع الكشف</label><select id="pty" onchange="pkind()"><option value="all">مع المندوب</option><option value="dl">تم التسليم</option></select></div>':'')+
     rangeHtml('p',td,td,'',{f:'00:00',t:'23:59'})+
     '<div id="plp">'+(kind=='driver'?'':lpBtn(kind))+'</div>'+
     '<p class="mu" id="pnt" style="margin:8px 0 14px">'+(kind=='driver'?'':'بوليصة لكل طلب مفتوح في القائمة الظاهرة، أُنشئ في هذه الفترة.')+'</p>'+
@@ -1221,14 +1221,19 @@ function printSheet(kind){var td=ymdv(Date.now()),drs=S.users.filter(function(u)
 function lpBtn(k){return lastP(k)?'<button type="button" class="btn sm ghost" data-k="'+esc(k)+'" onclick="lpFrom(this.dataset.k)">'+ic('print',16)+'من آخر طباعة · '+dstr(lastP(k))+'</button>':''}
 /* the last print is remembered per driver and per kind of sheet */
 function pkey2(){return (document.getElementById('pty').value=='dl'?'dlv_':'driver_')+document.getElementById('pdr').value}
-function pkind(){document.getElementById('plp').innerHTML=lpBtn(pkey2());document.getElementById('pnt').textContent=document.getElementById('pty').value=='dl'?
-  'الطلبات اللي سلّمها المندوب للزبائن في هذه الفترة (بتاريخ التسليم)، والمحصّل وأجرته واللي للمكتب.':'كل الطلبات اللي تسلّمها المندوب في هذه الفترة، بحالتها الحالية ومجموع التحصيل.'}
+/* parcels in the driver's hands now: on delivery, or failed and not brought back to the office yet */
+function inHand(d){return S.orders.filter(function(o){return o.driver==d&&(o.status=='out'||o.status=='failed')})}
+function allHand(){var l=inHand(document.getElementById('pdr').value);if(!l.length)return;var t=Math.min.apply(null,l.map(asgT)),g=function(i,v){document.getElementById(i).value=v};
+  g('pf',ymdv(t));g('pfh','00:00');g('pt',ymdv(Date.now()));g('pth','23:59')}
+function pkind(){var hn=document.getElementById('pty').value=='dl'?0:inHand(document.getElementById('pdr').value).length;
+  document.getElementById('plp').innerHTML='<div class="row">'+(hn?'<button type="button" class="btn sm ghost" id="phd" onclick="allHand()">كل اللي معاه توا ('+hn+')</button>':'')+lpBtn(pkey2())+'</div>';document.getElementById('pnt').textContent=document.getElementById('pty').value=='dl'?
+  'الطلبات اللي سلّمها المندوب للزبائن في هذه الفترة (بتاريخ التسليم)، والمحصّل وأجرته واللي للمكتب.':'الطلبات اللي مازالت مع المندوب، واستلمها من المكتب في هذه الفترة.'}
 function lpSave(k){try{localStorage.setItem('af_lp_'+k,String(Date.now()))}catch(e){}}
 function doPrint(kind){var g=function(i){return document.getElementById(i).value},r=rng(g('pf'),g('pt'),g('pfh'),g('pth'));if(!r){toast('اختر تاريخ البداية والنهاية');return}
   if(kind!='driver'){if(printList(r))lpSave(kind);return}
+  var d=g('pdr'),k=pkey2();if(g('pty')!='dl'){if(printDriver(d,r))lpSave(k);return}
   if(doneWait(function(){if(document.getElementById('pdr'))doPrint(kind)}))return;
-  var d=g('pdr'),dl=g('pty')=='dl',k=pkey2();
-  drvOrders(d,r,function(l){if((dl?printDelivered:printDriver)(d,r,l))lpSave(k)})}
+  drvOrders(d,r,function(l){if(printDelivered(d,r,l))lpSave(k)})}
 /* a driver's orders for a range: the current ones, plus those of the months closed since the range began */
 function drvOrders(d,r,cb){var cur=S.orders.filter(function(o){return o.driver==d}),from=ym(new Date(r.a)),ls=!CLOUD?[]:(S.archive||[]).map(function(a){return String(a.label)}).filter(function(l,i,x){return l>=from&&x.indexOf(l)==i});
   if(!ls.length){cb(cur);return}toast('لحظة، جارٍ تحميل الأشهر المقفولة…');
@@ -1260,15 +1265,15 @@ function printNow(h){var el=document.getElementById('prt');if(!el){el=document.c
 window.addEventListener('afterprint',function(){var el=document.getElementById('prt');if(el)el.innerHTML=''});
 function printLabel(id){var o=findO(id);if(o&&canPrint(o))printNow(lblHtml(o))}
 function printList(r){var l=visList().filter(function(o){return canPrint(o)&&o.ts>=r.a&&o.ts<r.b});if(!l.length){toast('لا توجد طلبات مفتوحة أُنشئت في هذه الفترة');return false}closeSheet();printNow(l.map(lblHtml).join(''));return true}
-function printDriver(d,r,src){var l=(src||S.orders).filter(function(o){var t=asgT(o);return o.driver==d&&!isCancel(o)&&t>=r.a&&t<r.b}).sort(function(x,y){return asgT(x)-asgT(y)});
-  if(!l.length){toast('لا توجد طلبات لهذا المندوب في هذه الفترة');return false}closeSheet();
-  var dl=l.filter(function(o){return o.status=='delivered'}),ot=l.filter(function(o){return o.status=='out'}),rt=l.filter(function(o){return ['failed','atoffice','returned'].indexOf(o.status)>=0}),
+function printDriver(d,r){var l=inHand(d).filter(function(o){var t=asgT(o);return t>=r.a&&t<r.b}).sort(function(x,y){return asgT(x)-asgT(y)});
+  if(!l.length){toast('ما فيش طلبات مع المندوب استلمها في هذه الفترة');return false}closeSheet();
+  var ot=l.filter(function(o){return o.status=='out'}),rt=l.filter(function(o){return o.status=='failed'}),
       sm=function(x){return x.reduce(function(a,o){return a+(+o.cod||0)},0)};
-  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>'+rlab(r)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
+  printNow('<section class="dsh"><div class="lb-h"><span class="lb-logo">'+logo(84)+'</span><div><h2>كشف الطلبات مع المندوب: '+esc(un(d))+(uph(d)?' — <span dir="ltr">'+esc(uph(d))+'</span>':'')+'</h2><span>'+rlab(r)+' — طُبع '+dstr(Date.now())+'</span></div></div>'+
     '<table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>الهاتف</th><th>المدينة</th><th>التحصيل</th><th>الحالة</th></tr></thead><tbody>'+
     l.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td dir="ltr">'+esc(o.phone)+'</td><td>'+esc(ocity(o))+'</td><td>'+(o.cod>0?num(o.cod):'—')+'</td><td>'+ST[o.status]+'</td></tr>'}).join('')+
     '</tbody></table>'+
-    '<div class="ds-tot"><div><span>عدد الطلبات</span><b>'+l.length+'</b></div><div><span>تم التسليم</span><b>'+dl.length+' — '+fm(sm(dl))+'</b></div><div><span>مازالت معه</span><b>'+ot.length+' — '+fm(sm(ot))+'</b></div><div><span>رواجع</span><b>'+rt.length+'</b></div></div>'+
+    '<div class="ds-tot"><div><span>عدد الطلبات</span><b>'+l.length+'</b></div><div><span>التحصيل المطلوب</span><b>'+fm(sm(ot))+'</b></div>'+(rt.length?'<div><span>فشل ومازال معاه</span><b>'+rt.length+'</b></div>':'')+'</div>'+
     '<div class="ds-sig"><span>توقيع المندوب: ....................</span><span>توقيع المكتب: ....................</span></div></section>');return true}
 
 /* settlement statement (store or driver): the delivered orders of that settlement, and the parcels handed back since the

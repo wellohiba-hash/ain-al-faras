@@ -140,7 +140,10 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
     await q.evaluate(() => { document.getElementById('prt').innerHTML = ''; const n = Date.now(), y = n - 2 * 864e5, z = S.zones[0];
       const mk = (id, t, x) => Object.assign({ id, store: 'store1', cust: 'زبون ' + id, phone: '0915550', addr: '', map: '', note: '', zone: z.id, zname: z.name, cod: 100, fee: 15, comm: 5, drv: 10, status: 'delivered', driver: 'driver1', ar: '', ts: y, log: [{ s: 'created', t: y }, { s: 'assigned', d: 'driver1', t: y }, { s: 'delivered', t }] }, x);
       S.orders.push(mk('AF-2101', n), mk('AF-2102', n, { dp: n, sp: n, cod: 60 }), mk('AF-2103', y), mk('AF-2104', n, { driver: 'driver2' }), mk('AF-2105', n, { comm: null, drv: null, cod: 40 })); save(); printSheet('driver'); });
-    check('the full driver sheet offers its own last print', (await q.locator('#plp button').count()) === 1);
+    check('the sheet opens on «مع المندوب», second choice «تم التسليم»', JSON.stringify(await q.locator('#pty option').allInnerTexts()) === JSON.stringify(['مع المندوب', 'تم التسليم']) && (await q.inputValue('#pty')) === 'all');
+    await q.evaluate(() => { findO('AF-2004').log[1].t -= 3 * 864e5; pkind(); });
+    await q.click('#phd'); check('«كل اللي معاه توا» starts the range at the oldest parcel with him', (await q.inputValue('#pf')) === await q.evaluate(() => ymdv(asgT(findO('AF-2004')))));
+    await q.evaluate(() => { closeSheet(); printSheet('driver'); });
     await q.selectOption('#pdr', 'driver1'); await q.selectOption('#pty', 'dl');
     check('last print is kept per driver and per kind', (await q.locator('#plp button').count()) === 0);
     await q.click('.sheet button.pri:has-text("طباعة")'); await q.waitForTimeout(200);

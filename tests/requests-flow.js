@@ -106,7 +106,7 @@ const FILE = 'file://' + process.argv[2];
   await page.evaluate(() => { window.print = () => {}; });
   await page.click('button:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
   await page.selectOption('.sheet #pdr', 'driver1'); await page.click('.sheet button.pri:has-text("طباعة")'); await page.waitForTimeout(150);
-  check('driver sheet for today lists everything driver1 took (delivered + still out) with totals', (await page.locator('#prt .dsh tbody tr').count()) === 2 && (await page.locator('#prt .ds-tot').innerText()).includes('تم التسليم'), await page.locator('#prt .dsh tbody tr').count());
+  check('driver sheet opens on «مع المندوب» and lists only what is still with him, with the amount to collect', (await page.locator('#prt .dsh tbody tr').count()) === 1 && (await page.locator('#prt .ds-tot').innerText()).includes('التحصيل المطلوب') && !(await page.locator('#prt .dsh').innerText()).includes('تم التسليم'));
   await page.click('button:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
   await page.selectOption('.sheet #pdr', 'driver1'); await page.fill('.sheet #pf', '2020-01-01'); await page.fill('.sheet #pt', '2020-01-02');
   await page.click('.sheet button.pri:has-text("طباعة")'); await page.waitForTimeout(150);
