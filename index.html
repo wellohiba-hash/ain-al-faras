@@ -159,6 +159,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--focus);b
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px}.chk input{width:20px;height:20px}
 .f .tm{margin-top:6px}
 .noph{color:var(--bad);font-weight:700;font-size:13px;white-space:nowrap}
+.ncash{display:block;color:var(--bad);font-weight:700;font-size:13px;margin-top:2px}
 .phreq{border:1.5px solid var(--bad)}
 .phreq .ct{display:flex;align-items:center;gap:6px;color:var(--bad)}
 .ctc a{color:var(--accent);font-weight:700;text-decoration:none}
@@ -403,7 +404,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261223.0200';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261223.0230';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -462,7 +463,7 @@ function settled(o){return !!(o.dp||o.sp)}
 function pkey(p){return String(p).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'')}
 function canCancel(o){return ['request','pending','out','failed','atoffice','delivered'].indexOf(o.status)>=0&&!settled(o)}
 function canEdit(o){if(!U||!o)return false;if(U.role=='admin')return ['request','pending','out','failed','atoffice'].indexOf(o.status)>=0&&!settled(o);return U.role=='store'&&o.store==U.u&&(o.status=='request'||o.status=='pending')}
-function canDelete(o){if(!U||!o||settled(o))return false;return U.role=='admin'||(U.role=='store'&&o.store==U.u&&(o.status=='request'||o.status=='pending'))}
+function canDelete(o){if(!U||!o||settled(o))return false;return U.role=='admin'||(U.role=='store'&&o.store==U.u&&o.status=='request')}
 function ym(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function pl(p){var a=String(p).split('-');return (MN[+a[1]-1]||p)+' '+a[0]}
 function fmtT(t){if(!t)return '';var d=new Date(t),n=new Date(),p=function(x){return String(x).padStart(2,'0')},hm=p(d.getHours())+':'+p(d.getMinutes());
@@ -520,7 +521,7 @@ zones:triZones().concat([{id:'x1',name:'مصراتة',city:'مصراتة',fee:20
 orders:[],next:1001,archive:[],period:ym(new Date()),closedFor:'',zv:ZV}}
 function load(){try{var r=localStorage.getItem(K);if(r)return JSON.parse(r)}catch(e){}return seed()}
 function save(){if(CLOUD){cloudSave();return}try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('تعذّر حفظ البيانات في هذا الجهاز')}}
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function zn(id){return S.zones.filter(function(z){return z.id==id})[0]||{name:'—',fee:0}}
 /* in the cloud a store or driver can read only its own account; the store and driver names and phones it needs
    are written on each order by the admin's app (snm, sph, dnm, dph) */
@@ -581,7 +582,8 @@ function msgFor(o){var s=o.status,b='مرحباً '+o.cust+'، ',sp=uph(o.store)
   if(s=='cancelled')return b+'تم إلغاء طلبك رقم '+o.id+'. للاستفسار يرجى التواصل مع '+un(o.store)+'.'+st;
   if(s=='out')return b+'طلبك رقم '+o.id+' من '+un(o.store)+' في الطريق إليك مع المندوب '+un(o.driver)+'.'+dr+st;
   if(s=='delivered')return b+'تم تسليم طلبك رقم '+o.id+'. شكراً لتعاملك معنا.'+st;
-  if(s=='failed'||s=='atoffice'||s=='returned')return b+'تعذّر تسليم طلبك رقم '+o.id+'، سنتواصل معك لإعادة المحاولة.'+(s=='failed'?dr:'')+st;
+  if(s=='returned')return b+'طلبك رقم '+o.id+' رجع إلى '+un(o.store)+'. للاستفسار تواصل مع المتجر.'+st;
+  if(s=='failed'||s=='atoffice')return b+'تعذّر تسليم طلبك رقم '+o.id+'، سنتواصل معك لإعادة المحاولة.'+(s=='failed'?dr:'')+st;
   return b+'تم استلام طلبك رقم '+o.id+' من '+un(o.store)+' وسيصلك قريباً مع عين الفرس.'+st}
 
 /* ---- monthly closing ---- */
@@ -715,7 +717,7 @@ function podDone(id){var o=findO(id);if(!o||o.status!='out'){closeSheet();render
   var tm=setTimeout(function(){if(!done){done=1;fin(true)}},4000);
   DB.doc('pod/'+id).set({id:id,t:Date.now(),by:U.u,m:S.period||ym(new Date()),img:PODIMG}).then(function(){if(!done){done=1;clearTimeout(tm);fin(true)}},function(e){if(done)return;done=1;clearTimeout(tm);if(b)b.disabled=false;
     if(S.podReq)toast('الصورة ما تحفظتش: '+fbErr(e));else{fin(false);toast('سُجّل التسليم، لكن الصورة ما تحفظتش: '+fbErr(e))}})}
-function podLoad(el,id){if(!el.open||el.dataset.l)return;el.dataset.l=1;var b=el.querySelector('.podv'),show=function(d){b.innerHTML=d?'<img src="'+d+'" alt="صورة التسليم '+esc(id)+'">':'<p class="mu">الصورة مش موجودة (ممكن انمسحت مع الأشهر القديمة).</p>'};
+function podLoad(el,id){if(!el.open||el.dataset.l)return;el.dataset.l=1;var b=el.querySelector('.podv'),show=function(d){if(d&&!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(d))d='';b.innerHTML=d?'<img src="'+d+'" alt="صورة التسليم '+esc(id)+'">':'<p class="mu">الصورة مش موجودة (ممكن انمسحت مع الأشهر القديمة).</p>'};
   if(!CLOUD){show(S.pod&&S.pod[id]);return}
   DB.doc('pod/'+id).get().then(function(d){show(d.exists&&d.data().img)},function(e){b.innerHTML='<p class="mu">تعذّر تحميل الصورة: '+fbErr(e)+'</p>'})}
 function setSt(id,s){if(s=='delivered'&&U&&U.role=='driver'){podSheet(id);return}
@@ -791,6 +793,8 @@ function pickR(b){FR=REASONS[+b.dataset.i];[].forEach.call(document.querySelecto
 function doFail(id){var o=findO(id);if(!o||!FR||o.status!='out')return;o.status='failed';o.reason=FR;lg(o,{s:'failed',r:FR,by:U.role});save();closeSheet();render();toast('تم تسجيل الفشل، سلّم الشحنة للمكتب')}
 /* cash a driver holds: what he collected on delivered orders not yet settled with the office */
 function held(d){return r2(S.orders.filter(function(o){return o.driver==d&&o.status=='delivered'&&!o.dp}).reduce(function(a,o){return a+(+o.cod||0)},0))}
+/* cash the driver holds on delivered orders that have no commission yet: outside his account, so it is always shown next to it */
+function noComm(d){return S.orders.filter(function(o){return o.driver==d&&o.status=='delivered'&&!o.dp&&!hasC(o)})}
 function overCash(d){var m=+S.cashMax||0;return m>0&&held(d)>=m}
 function cashCard(){var m=+S.cashMax||0;if(!m)return '';var l=S.users.filter(function(u){return u.role=='driver'&&overCash(u.u)});if(!l.length)return '';
   return '<section class="card phreq cashw"><h2 class="ct">'+ic('wallet',18)+' فلوس كثيرة مع المناديب</h2><p class="mu" style="margin:4px 0 8px">الحد اللي حطيته: '+fm(m)+'. سوّي معاهم قبل ما تعطيهم طلبيات جديدة.</p>'+
@@ -800,7 +804,10 @@ function saveSet(){var m=document.getElementById('cmax').value.trim(),r=document
 function settle(role,u){
   var l=S.orders.filter(function(o){return role=='driver'?(o.driver==u&&dDue(o)):(o.store==u&&sDue(o))});if(!l.length){toast('لا يوجد ما يُسوّى');return}
   var net=r2(role=='driver'?dNet(l):sNet(l)),nm=un(u),a=num(Math.abs(net))+' د.ل',rec=(role=='driver')==(net>=0);
-  ask((rec?'تأكيد استلام '+a+' من ':'تأكيد دفع '+a+' إلى ')+nm+'؟ عدد الطلبات: '+l.length,function(){var now=Date.now();l.forEach(function(o){o[role=='driver'?'dp':'sp']=now});
+  var warn='';
+  if(role=='driver'){var nc=noComm(u);if(nc.length)warn=' تنبيه: معاه كذلك '+num(sum(nc,'cod'))+' د.ل من '+nc.length+' طلب بدون عمولة محددة، ومش داخلة في المبلغ هذا. حدّد عمولتها أولاً باش تتحاسب عليها.'}
+  else{var np=l.filter(function(o){return o.driver&&!o.dp&&+o.cod>0});if(np.length)warn=' تنبيه: '+num(sum(np,'cod'))+' د.ل من '+np.length+' طلب مازالت ما تسوّتش مع المندوب ('+np.map(function(o){return un(o.driver)}).filter(function(n,i,x){return x.indexOf(n)==i}).join('، ')+').'}
+  ask((rec?'تأكيد استلام '+a+' من ':'تأكيد دفع '+a+' إلى ')+nm+'؟ عدد الطلبات: '+l.length+(warn?'.'+warn:''),function(){var now=Date.now();l.forEach(function(o){o[role=='driver'?'dp':'sp']=now});
     S.setl=S.setl||[];var k='s'+now+'-'+u;S.setl.unshift({k:k,t:now,role:role,u:u,name:nm,amt:net,n:l.length});S.setl=S.setl.slice(0,200);save();render();toast('تمت التسوية مع '+nm);
     setTimeout(function(){ask('تمت التسوية مع '+nm+'. تطبع كشف التسوية باش تعطيه '+(role=='driver'?'للمندوب':'للمتجر')+'؟',function(){printSetl(k)},'pri','طباعة الكشف')},350)},'pri',rec?'تم الاستلام':'تم الدفع')}
 function editOrder(id){var o=findO(id);if(!o||!canEdit(o))return;
@@ -828,7 +835,7 @@ function setExtra(id){var o=findO(id);if(!o||!U||U.role!='admin'||settled(o)||is
   lg(o,{s:'extra',v:x});save();closeSheet();HL=id;render();HL='';
   toast(x?'رسوم التوصيل صارت '+num(o.fee)+' د.ل (منها '+num(x)+' زيادة حجم)':'أُلغيت زيادة الحجم، رسوم التوصيل '+num(o.fee)+' د.ل')}
 function zoneOc(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z&&z.oc!=null&&z.oc!==''?+z.oc:null}
-function autoComm(o){if(o.comm!=null||o.ar||!/^(request|pending|out)$/.test(o.status))return 0;var c=zoneOc(o);if(c==null)return 0;
+function autoComm(o){if(o.comm!=null||o.ar||o.dp||!/^(request|pending|out|delivered)$/.test(o.status))return 0;var c=zoneOc(o);if(c==null)return 0;
   o.comm=r2(Math.min(+o.fee||0,c+(+o.extra||0)));o.drv=r2(o.fee-o.comm);return 1}
 function autoComms(){if(!U||U.role!='admin')return;var n=0;if(S.zones.length)S.orders.forEach(function(o){n+=autoComm(o)});n+=markDone();if(!BOOT)n+=stampAll();if(n)save()}
 /* cloud: a finished order is marked ar='d' and drops out of the admin's live list (ar=='');
@@ -844,7 +851,22 @@ function doneNote(){return CLOUD&&U&&U.role=='admin'&&!DONE.ok&&/^(fin|arch|user
 function ocSheet(id){var z=zn(id);if(!z.id)return;openSheet(shHead('عمولة المكتب الثابتة — '+esc(z.name))+'<p class="mu" style="margin:0 0 12px">تتحط تلقائياً على كل طلب لهذه المنطقة، والمندوب ياخذ الباقي من رسوم التوصيل. زيادة الحجم تنزاد عليها. خليها فاضية باش تكتب العمولة بيدك في كل طلب.</p><div class="f"><label for="ocx">عمولة المكتب (د.ل)</label><input id="ocx" type="number" min="0" inputmode="decimal" value="'+(z.oc!=null?z.oc:'')+'" data-focus></div><button type="button" class="btn pri big block" data-id="'+esc(id)+'" onclick="saveOc(this.dataset.id)">حفظ</button>')}
 function saveOc(id){var z=zn(id),v=document.getElementById('ocx').value.trim();if(!z.id)return;if(v!==''&&(isNaN(+v)||+v<0)){toast('أدخل مبلغاً صحيحاً، أو خليها فاضية');return}
   if(v==='')delete z.oc;else z.oc=r2(+v);save();closeSheet();render();toast(v===''?'العمولة في '+z.name+' تنكتب باليد':'عمولة المكتب في '+z.name+' ثابتة '+num(z.oc)+' د.ل')}
-function setComm(id){var o=findO(id);if(!o||!U||U.role!='admin')return;var v=document.getElementById('cmx').value.trim();
+/* one commission for many zones at once: an amount in dinars, or a percentage of each zone's price. Never above the price. */
+function bulkOc(){if(!U||U.role!='admin')return;var v=document.getElementById('bov').value.trim(),pc=document.getElementById('bou').value=='pc',w=document.getElementById('bos').value,all=document.getElementById('boa').checked;
+  if(v===''||isNaN(+v)||+v<0||(pc&&+v>100)){toast(pc?'اكتب نسبة بين 0 و100':'اكتب عمولة صحيحة بالدينار');return}
+  var inS=function(z){var t=zcity(z)=='طرابلس';return w=='all'||(w=='tri'?t:!t)},l=S.zones.filter(function(z){return inS(z)&&(all||z.oc==null)}),kept=S.zones.filter(inS).length-l.length;
+  if(!l.length){toast('كل المناطق هذي عندها عمولة. فعّل «بدّل العمولات الموجودة» لو تبي تغيّرها');return}
+  var val=function(z){return r2(Math.min(+z.fee||0,pc?z.fee*v/100:+v))},cap=pc?0:l.filter(function(z){return +v>+z.fee}).length,ids=l.map(function(z){return z.id});
+  ask('تحديد عمولة المكتب '+(pc?num(+v)+'% من السعر':num(+v)+' د.ل')+' على '+l.length+' منطقة؟'+(kept?' ('+kept+' منطقة عندها عمولة من قبل وما تتبدّلش.)':'')+(cap?' تنبيه: '+cap+' منطقة سعرها أقل من العمولة، فالمكتب ياخذ السعر كله والمندوب 0.':'')+' الطلبات اللي بدون عمولة وما تسوّتش مع المندوب تاخذها كذلك.',function(){
+    var n=0;S.zones.forEach(function(z){if(ids.indexOf(z.id)>=0){z.oc=val(z);n++}});save();render();toast('تحددت العمولة على '+n+' منطقة')},'pri','تحديد العمولة')}
+function bulkHtml(){var n=S.zones.filter(function(z){return z.oc==null}).length;if(!S.zones.length)return '';
+  return '<section class="card" id="bulk"><h2 class="ct">عمولة المكتب لكل المناطق</h2><p class="mu" style="margin:4px 0 12px">'+(n?'<b class="noph">'+n+' منطقة بدون عمولة ثابتة.</b> طلباتها تحتاج تكتب عمولتها باليد، وفلوسها ما تدخلش حساب المندوب قبلها.':'كل المناطق عندها عمولة ثابتة.')+'</p>'+
+    '<div class="g2"><div class="f"><label for="bov">العمولة</label><input id="bov" type="number" min="0" step="0.5" inputmode="decimal" dir="ltr"></div><div class="f"><label for="bou">تنحسب</label><select id="bou"><option value="d">بالدينار لكل طلب</option><option value="pc">% من سعر التوصيل</option></select></div>'+
+    '<div class="f"><label for="bos">على</label><select id="bos"><option value="all">كل المناطق</option><option value="tri">مناطق طرابلس</option><option value="out">المدن خارج طرابلس</option></select></div></div>'+
+    '<label class="chk" style="margin-top:10px"><input id="boa" type="checkbox"> بدّل العمولات الموجودة كذلك</label><button type="button" class="btn pri block" style="margin-top:12px" onclick="bulkOc()">تحديد العمولة</button><p class="mu" style="margin-top:8px">لو غيّرت سعر منطقة بعدها، راجع عمولتها.</p></section>'}
+function setComm(id){var o=findO(id);if(!o||!U||U.role!='admin')return;
+  if(o.dp){toast('الطلب مسوّى مع المندوب، والعمولة مقفولة. تراجع عن التسوية أولاً');return}
+  var v=document.getElementById('cmx').value.trim();
   if(v===''||isNaN(+v)||+v<0||+v>o.fee){toast('أدخل عمولة المكتب بين 0 و'+num(o.fee)+' د.ل');return}
   o.comm=r2(+v);o.drv=r2(o.fee-o.comm);lg(o,{s:'comm'});save();closeSheet();HL=id;render();HL='';
   toast('تم تحديد عمولة المكتب، والمندوب يأخذ '+num(o.drv)+' د.ل')}
@@ -871,14 +893,36 @@ var BKL=null;
 function bkSheet(){openSheet(shHead('النسخ التلقائية')+'<div id="bkl"><p class="mu">جارٍ التحميل…</p></div>');
   var C=DB.collection('backups'),dl=function(sn){return sn.docs.map(function(d){return d.data()}).sort(function(a,b){return (b.t||0)-(a.t||0)})};
   Promise.all([C.where('k','==','full').get(),C.where('k','==','cfg').get()]).then(function(r){BKL={f:dl(r[0]),c:dl(r[1])};var el=document.getElementById('bkl');if(!el)return;
-    el.innerHTML='<h3 class="ct" style="margin:4px 0 8px">النسخ الكاملة · كل 7 أيام</h3>'+(BKL.f.length?BKL.f.map(function(b,i){return '<div class="urow"><div class="ut"><b>'+fmtT(b.t)+'</b><span class="mu">'+b.n+' طلبية · '+(b.users||[]).length+' حساب</span></div><button type="button" class="btn sm" data-i="'+i+'" onclick="bkDown(+this.dataset.i)">'+ic('archive',16)+'تنزيل كملف</button></div>'}).join(''):'<p class="mu">ما فيش نسخة كاملة بعد. أول وحدة تتعمل وحدها خلال دقائق من فتح التطبيق بحساب المدير.</p>')+
+    el.innerHTML='<h3 class="ct" style="margin:4px 0 8px">النسخ الكاملة · كل 7 أيام</h3>'+(BKL.f.length?BKL.f.map(function(b,i){return '<div class="urow"><div class="ut"><b>'+fmtT(b.t)+'</b><span class="mu">'+b.n+' طلبية · '+(b.users||[]).length+' حساب</span></div><button type="button" class="btn sm" data-i="'+i+'" onclick="bkBack(+this.dataset.i)">استرجاع الناقص</button><button type="button" class="btn sm" data-i="'+i+'" onclick="bkDown(+this.dataset.i)">'+ic('archive',16)+'تنزيل</button></div>'}).join(''):'<p class="mu">ما فيش نسخة كاملة بعد. أول وحدة تتعمل وحدها خلال دقائق من فتح التطبيق بحساب المدير.</p>')+
       '<h3 class="ct" style="margin:18px 0 8px">نسخ الأسعار · كل يوم</h3>'+(BKL.c.length?BKL.c.map(function(b,i){return '<div class="urow"><div class="ut"><b>'+fmtT(b.t)+'</b><span class="mu">'+(b.zones||[]).length+' منطقة</span></div><button type="button" class="btn sm" data-i="'+i+'" onclick="bkPrices(+this.dataset.i)">استرجاع</button></div>'}).join(''):'<p class="mu">ما فيش نسخة أسعار بعد.</p>')},
     function(e){var el=document.getElementById('bkl');if(el)el.innerHTML='<p class="mu">'+(e&&e.code=='permission-denied'?'النسخ التلقائية محتاجة قواعد Firebase الجديدة. انشرها من Firebase ← Firestore ← Rules.':'تعذّر التحميل: '+fbErr(e))+'</p>'})}
-function bkDown(i){var b=BKL&&BKL.f[i];if(!b)return;toast('جارٍ تجهيز الملف…');var ps=[];for(var j=0;j<b.parts;j++)ps.push(DB.doc('backups/'+b.slot+'-'+j).get());
+function bkLoad(i,cb){var b=BKL&&BKL.f[i];if(!b)return;toast('جارٍ تجهيز النسخة…');var ps=[];for(var j=0;j<b.parts;j++)ps.push(DB.doc('backups/'+b.slot+'-'+j).get());
   Promise.all(ps).then(function(r){var os=[];r.forEach(function(d){if(d.exists&&d.data().t==b.t)os=os.concat(d.data().orders||[])});
     if(os.length<b.n){toast('النسخة هذي ناقصة، جرّب نسخة ثانية');return}
-    var out={users:b.users,zones:b.zones,orders:os,archive:b.archive||[],setl:b.setl||[],next:b.next,period:b.period,closedFor:'',bk:b.t};
-    saveFile('ain-al-faras-auto-'+ymdv(b.t)+'.json',JSON.stringify(out),'application/json','تم تنزيل النسخة')},function(e){toast('تعذّر التنزيل: '+fbErr(e))})}
+    cb({users:b.users,zones:b.zones,orders:os,archive:b.archive||[],setl:b.setl||[],next:b.next,period:b.period,closedFor:'',bk:b.t},b)},function(e){toast('تعذّر التحميل: '+fbErr(e))})}
+function bkDown(i){bkLoad(i,function(out,b){saveFile('ain-al-faras-auto-'+ymdv(b.t)+'.json',JSON.stringify(out),'application/json','تم تنزيل النسخة')})}
+function bkBack(i){bkLoad(i,restoreMissing)}
+/* cloud restore: puts back what is missing from the database (orders, settlements, month reports). It never overwrites
+   anything that is there, and never touches accounts or prices. Works from an automatic backup or a downloaded file. */
+function bkCheck(d){return !!d&&Array.isArray(d.orders)&&d.orders.every(function(o){return o&&/^AF-\d+$/.test(o.id)&&Object.prototype.hasOwnProperty.call(ST,o.status)&&typeof o.store=='string'})}
+function restoreMissing(d){if(!CLOUD||!U||U.role!='admin')return;if(!bkCheck(d)){toast('الملف ليس نسخة احتياطية صحيحة');return}
+  if(doneWait(function(){restoreMissing(d)}))return;toast('جارٍ مقارنة النسخة بالبيانات الحالية…');
+  var has={};S.orders.forEach(function(o){has[o.id]=1});
+  var c=[];d.orders.forEach(function(o){if(!has[o.id]){has[o.id]=1;c.push({p:'orders/'+o.id,d:o,o:1})}});
+  [['setl',d.setl],['archive',d.archive]].forEach(function(x){(Array.isArray(x[1])?x[1]:[]).forEach(function(r){if(r&&typeof r.k=='string'&&r.k&&r.k.indexOf('/')<0)c.push({p:x[0]+'/'+r.k,d:r})})});
+  /* an order archived with an older month is not in the live lists, so every candidate is looked up on the server */
+  Promise.all(c.map(function(x){return DB.doc(x.p).get({source:'server'}).then(function(q){return q.exists?null:x})})).then(function(r){
+    var m=r.filter(Boolean),os=m.filter(function(x){return x.o}),n=os.length,k=m.length-n;
+    if(!m.length){closeSheet();toast('ما فيش شي ناقص، كل ما في النسخة موجود');return}
+    ask('النسخة فيها '+n+' طلبية'+(k?' و'+k+' تسوية أو تقرير':'')+' مش موجودة توا'+(n?': '+os.slice(0,8).map(function(x){return x.d.id}).join('، ')+(n>8?'…':''):'')+'. ترجّعها؟ البيانات الموجودة ما تتبدّلش. لو في طلبية انحذفت بالقصد، ترجع هي كذلك.',function(){doMissing(m,d)},'pri','استرجاع الناقص')},
+    function(e){toast('تعذّرت المقارنة: '+fbErr(e))})}
+function doMissing(m,d){var top=m.reduce(function(a,x){return x.o?Math.max(a,+x.d.id.slice(3)+1):a},+d.next||0),cr=DB.doc('meta/counter'),i=0;
+  var step=function(){if(i>=m.length)return Promise.resolve();var bt=DB.batch();m.slice(i,i+300).forEach(function(x){bt.set(DB.doc(x.p),JSON.parse(JSON.stringify(x.d)))});i+=300;return bt.commit().then(step)};
+  toast('جارٍ الاسترجاع…');
+  /* the counter moves first, so a new order can never take the number of a restored one */
+  DB.runTransaction(function(tx){return tx.get(cr).then(function(q){if(!q.exists)tx.set(cr,{next:Math.max(1001,top)});else if(q.data().next<top)tx.update(cr,{next:top})})}).then(step)
+    .then(function(){toast('تم الاسترجاع: '+m.length+' سجل')},function(e){toast('تعذّر الاسترجاع: '+fbErr(e)+'. أعد المحاولة، اللي رجع ما يتكررش')})}
+function restoreFile(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var d=null;try{d=JSON.parse(r.result)}catch(e){}restoreMissing(d)};r.readAsText(f);inp.value=''}
 function bkPrices(i){var b=BKL&&BKL.c[i];if(!b||!(b.zones||[]).length)return;
   ask('ترجّع أسعار '+fmtT(b.t)+'؟ ('+b.zones.length+' منطقة) القائمة الحالية تتبدّل بيها.',function(){S.zones=JSON.parse(JSON.stringify(b.zones));S.zv=b.zv||0;if(S.zv<ZV)zonesUpgrade();save();closeSheet();render();toast('رجعت الأسعار')},'','استرجاع')}
 function saveFile(name,txt,mime,okMsg,onOk){
@@ -1214,8 +1258,8 @@ function una(u){var n=un(u);return n=='—'?'مندوب':n}
 function tlHtml(o){
   var steps=(o.log&&o.log.length)?o.log:[{s:'created',t:o.ts||0}];
   var LG={created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت عمولة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok']};
-  return '<ul class="tl">'+steps.map(function(e){var g=LG[e.s]||[e.s,''];
-    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(una(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?' (من الإدارة)':'')+(e.s=='status'?ST[e.to]:'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
+  return '<ul class="tl">'+steps.map(function(e){var g=Object.prototype.hasOwnProperty.call(LG,e.s)?LG[e.s]:[esc(e.s),''];/* the log comes from stores and drivers too: an unknown step is plain text, never HTML */
+    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'?esc(una(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?' (من الإدارة)':'')+(e.s=='status'?esc(ST[e.to]||''):'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
     return '<li class="'+g[1]+'"><b>'+txt+'</b><span>'+(e.t?fmtT(e.t):esc(o.date||''))+'</span></li>'}).join('')+'</ul>';}
 function showOrder(id){
   var o=findO(id);if(!o)return;
@@ -1228,7 +1272,7 @@ function showOrder(id){
     if(o.status=='delivered'){if(adm)rows.push(['تسوية المندوب',o.dp?fmtT(o.dp):'لم تتم بعد']);rows.push(['تسوية المتجر',o.sp?fmtT(o.sp):'لم تتم بعد'])}}
   if(isCancel(o))rows=[['المبالغ','الطلب ملغى، لا يدخل في أي حساب']];
   var exForm=(adm&&!isR&&!isCancel(o)&&!settled(o)&&['request','pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="exx">زيادة على التوصيل بسبب الحجم (د.ل)</label><div class="zc-f"><input id="exx" type="number" min="0" step="0.5" inputmode="decimal" dir="ltr" placeholder="0" value="'+(+o.extra>0?o.extra:'')+'"><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setExtra(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">تُضاف على سعر المنطقة ويدفعها المتجر مع رسوم التوصيل، وتذهب الزيادة لعمولة المكتب.</p></div>':'';
-  var cmForm=(adm&&!isR&&['pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="cmx">عمولة المكتب من رسوم التوصيل (د.ل)</label><div class="zc-f"><input id="cmx" type="number" min="0" max="'+o.fee+'" step="0.5" inputmode="decimal" dir="ltr" value="'+(hasC(o)?o.comm:'')+'" data-focus><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setComm(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">المندوب يأخذ الباقي من رسوم التوصيل. قبل تحديدها لا يُحسب الطلب في حساب المندوب.</p></div>':'';
+  var cmForm=(adm&&o.dp&&o.status=='delivered')?'<p class="mu cmlock">عمولة المكتب مقفولة لأن الطلب تسوّى مع المندوب. لتغييرها تراجع عن التسوية من المالية.</p>':(adm&&!isR&&['pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="cmx">عمولة المكتب من رسوم التوصيل (د.ل)</label><div class="zc-f"><input id="cmx" type="number" min="0" max="'+o.fee+'" step="0.5" inputmode="decimal" dir="ltr" value="'+(hasC(o)?o.comm:'')+'" data-focus><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setComm(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">المندوب يأخذ الباقي من رسوم التوصيل. قبل تحديدها لا يُحسب الطلب في حساب المندوب.</p></div>':'';
   var act='',b1='<button type="button" class="btn pri big block" data-id="'+esc(o.id)+'" onclick="';
   if(adm&&o.status=='request')act=b1+'accept(this.dataset.id)">'+ic('check',18)+'قبول الطلب وإدخاله المخزن</button>';
   else if(adm&&o.status=='out')act='<div class="row"><button type="button" class="btn ok" data-id="'+esc(o.id)+'" onclick="setSt(this.dataset.id,\'delivered\')">'+ic('check',18)+'تم التسليم</button><button type="button" class="btn bad" data-id="'+esc(o.id)+'" onclick="failSheet(this.dataset.id)">'+ic('x',18)+'فشل التسليم</button></div>';
@@ -1256,12 +1300,12 @@ function showOrder(id){
     (adm&&isCancel(o)?'<button type="button" class="btn pri block" style="margin-bottom:10px" data-id="'+esc(o.id)+'" onclick="restoreOrder(this.dataset.id)">'+ic('check',18)+'إعادة الطلب</button>':'')+
     '<div class="row"><button type="button" class="btn" data-t="'+esc(o.id)+'" onclick="copyTxt(this.dataset.t,\'تم نسخ الكود\')">'+ic('copy',16)+'نسخ الكود</button>'+
     (canEdit(o)?'<button type="button" class="btn" data-id="'+esc(o.id)+'" onclick="editOrder(this.dataset.id)">'+ic('edit',16)+'تعديل</button>':'')+
-    (canDelete(o)?'<button type="button" class="btn bad" data-id="'+esc(o.id)+'" onclick="delOrder(this.dataset.id)">'+ic('trash',16)+'حذف الطلب</button>':'')+'</div>')}
+    (canDelete(o)?'<button type="button" class="btn bad" data-id="'+esc(o.id)+'" onclick="delOrder(this.dataset.id)">'+ic('trash',16)+'حذف الطلب</button>':'')+'</div>'+(!adm&&own&&o.status=='pending'?'<p class="mu nodel">الطرد دخل المخزن، فما ينحذفش من هني. لإلغائه تواصل مع الإدارة.</p>':''))}
 
 /* ---- shared pieces ---- */
 function pg(t,s){return '<div class="pg"><h1>'+t+'</h1>'+(s?'<p>'+s+'</p>':'')+'</div>'}
 function empty(i,t,h){return '<div class="empty"><div class="ei">'+ic(i,26)+'</div><b>'+t+'</b>'+(h?'<span>'+h+'</span>':'')+'</div>'}
-function badge(s){return '<span class="badge '+s+'">'+ST[s]+'</span>'}
+function badge(s){return '<span class="badge '+esc(s)+'">'+esc(ST[s]||'')+'</span>'}
 function hero(label,val,calc){return '<section class="hero"><div class="hlab">'+label+'</div><div class="hn">'+big(val)+'</div>'+(calc?'<div class="calc">'+calc.map(function(c){return '<span>'+c[0]+' <b>'+c[1]+'</b></span>'}).join('')+'</div>':'')+'</section>'}
 function tiles(a){return '<div class="tiles" style="--n:'+(a.length==4?2:Math.min(a.length,3))+'">'+a.map(function(k){return '<div class="tile"><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join('')+'</div>'}
 /* drivers report: per driver for a date range: orders handed over, delivered, failed, success rate, cash collected,
@@ -1332,15 +1376,16 @@ function unsetSec(){var l=S.orders.filter(function(o){return o.status=='delivere
   return sec('طلبات بدون عمولة محددة ('+l.length+')','<p class="mu" style="margin-bottom:10px">حدّد عمولة المكتب لكل طلب من تفاصيله. الطلب بدون عمولة لا يُحسب في حساب المندوب.</p>'+
   l.map(function(o){return '<div class="urow"><span class="code">'+esc(o.id)+'</span><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu">'+esc(un(o.driver))+'</span></div><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="showOrder(this.dataset.id)">تحديد</button></div>'}).join(''))}
 function dueSec(){var rows=[];
-  S.users.forEach(function(a){if(a.role=='admin')return;var dv=a.role=='driver',l=S.orders.filter(function(o){return dv?(o.driver==a.u&&dDue(o)):(o.store==a.u&&sDue(o))});if(!l.length)return;
+  S.users.forEach(function(a){if(a.role=='admin')return;var dv=a.role=='driver',l=S.orders.filter(function(o){return dv?(o.driver==a.u&&dDue(o)):(o.store==a.u&&sDue(o))}),nc=dv?noComm(a.u):[];if(!l.length&&!nc.length)return;
     var net=r2(dv?dNet(l):sNet(l)),rec=dv==(net>=0);
-    rows.push('<div class="urow"><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' · الطلبات: '+l.length+' · '+(rec?'يسلّم للمكتب':'يستلم من المكتب')+'</span>'+(dv?'':'<button type="button" class="lnk nsl" data-u="'+esc(a.u)+'" onclick="goNs(this.dataset.u)">عرض الطلبيات</button>')+'</div><b class="amt">'+fm(Math.abs(net))+'</b><button type="button" class="btn sm pri" data-r="'+a.role+'" data-u="'+esc(a.u)+'" onclick="settle(this.dataset.r,this.dataset.u)">تسوية</button></div>')});
+    rows.push('<div class="urow"><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' · الطلبات: '+l.length+' · '+(rec?'يسلّم للمكتب':'يستلم من المكتب')+'</span>'+(dv?'':'<button type="button" class="lnk nsl" data-u="'+esc(a.u)+'" onclick="goNs(this.dataset.u)">عرض الطلبيات</button>')+(nc.length?'<span class="ncash">معاه كذلك '+fm(sum(nc,'cod'))+' من '+nc.length+' طلب بدون عمولة</span>':'')+'</div><b class="amt">'+fm(Math.abs(net))+'</b>'+(l.length?'<button type="button" class="btn sm pri" data-r="'+a.role+'" data-u="'+esc(a.u)+'" onclick="settle(this.dataset.r,this.dataset.u)">تسوية</button>':'')+'</div>')});
   return sec('حسابات بانتظار التسوية',rows.length?rows.join(''):'<p class="mu">كل الحسابات مسوّاة، لا توجد مبالغ معلّقة.</p>')}
 function finD(){
   var m=S.orders.filter(function(o){return o.driver==U.u}),due=m.filter(dDue),net=r2(dNet(due)),dl=m.filter(function(o){return o.status=='delivered'}),
       col=sum(due,'cod'),cm=r2(col-net),earn=sum(dl,'drv'),held=m.filter(function(o){return o.status=='failed'}).length,unset=dl.filter(function(o){return !hasC(o)}).length;
   var rows=due.map(function(o){return '<tr><td><span class="code">'+esc(o.id)+'</span></td><td>'+fm(o.cod)+'</td><td>'+fm(o.drv)+'</td></tr>'});
   return hero(net>=0?'المطلوب تسليمه للشركة':'مستحق لك من الشركة',Math.abs(net),[['المحصّل من الزبائن',fm(col)],['عمولتي',fm(cm)]])+
+  (unset&&noComm(U.u).length?'<section class="card phreq nccard"><b>معاك كذلك '+fm(sum(noComm(U.u),'cod'))+' من '+noComm(U.u).length+' طلب بدون عمولة محددة</b><p class="mu" style="margin:4px 0 0">المبلغ هذا مازال ما دخلش في الحساب فوق. المكتب يحدّد العمولة وبعدها تتحاسب عليه.</p></section>':'')+
   tiles([['عمولة الشهر',num(earn)],['طلبات مسلّمة',dl.length],['رواجع بحوزتي',held],['عمولة غير محددة',unset]])+
   (rows.length?sec('طلبات لم تُسوَّ بعد',tbl(['الكود','المحصّل','عمولتي'],rows,'<tr><td>الإجمالي</td><td>'+fm(col)+'</td><td>'+fm(cm)+'</td></tr>')):
    '<section class="card">'+empty('wallet',dl.length?'حسابك مسوّى':'لا توجد طلبات مسلّمة بعد',dl.length?'لا يوجد مبلغ بحوزتك للشركة الآن.':'تظهر هنا حساباتك بعد تسليم أول طلب.')+'</section>')+setlHtml('driver',U.u)}
@@ -1395,13 +1440,13 @@ function vAdmin(){
     '<section class="card"><h2 class="ct">إضافة حساب</h2><div class="g2"><div class="f"><label for="un">الاسم</label><input id="un"></div><div class="f"><label for="ur">الدور</label><select id="ur"><option value="store">متجر</option><option value="driver">مندوب</option></select></div>'+
     '<div class="f"><label for="uu">اسم المستخدم</label><input id="uu" dir="ltr" autocomplete="off" autocapitalize="none"></div><div class="f"><label for="up">كلمة المرور</label><input id="up" dir="ltr" autocomplete="off"></div><div class="f"><label for="uf">رقم الهاتف (إجباري، يظهر للزبون)</label><input id="uf" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="09xxxxxxxx"></div></div>'+
     '<button type="button" class="btn pri block" style="margin-top:14px" onclick="addUser()">'+ic('plus',18)+'إضافة</button></section>'+
-    sec('النسخ الاحتياطي','<p class="mu" style="margin-bottom:12px">'+(CLOUD?'البيانات محفوظة في قاعدة البيانات السحابية وتتزامن بين كل الأجهزة. يمكنك تنزيل نسخة للاحتفاظ بها عندك.':'البيانات محفوظة في هذا الجهاز فقط. نزّل نسخة احتياطية بانتظام واحفظها في مكان آمن.')+' آخر نسخة نزّلتها: '+(S.bk?fmtT(S.bk):'لم تُؤخذ بعد')+'.'+(CLOUD?'<br>النسخ التلقائية: الأسعار تنحفظ كل يوم، والشهر كامل كل 7 أيام. آخر نسخة كاملة: '+(S.bka?fmtT(S.bka):'لم تُعمل بعد')+'.'+(BKP.err=='permission-denied'?'<br><b class="noph">النسخ التلقائية واقفة: انشر قواعد Firebase الجديدة.</b>':''):'')+'</p><div class="row"><button type="button" class="btn" onclick="backup()">'+ic('archive',18)+'تنزيل نسخة</button>'+(CLOUD?'<button type="button" class="btn" onclick="bkSheet()">'+ic('archive',18)+'النسخ التلقائية</button>':'<button type="button" class="btn" onclick="document.getElementById(\'bf\').click()">استرجاع نسخة</button><input id="bf" type="file" accept="application/json,.json" hidden onchange="restore(this)">')+'</div>')+
+    sec('النسخ الاحتياطي','<p class="mu" style="margin-bottom:12px">'+(CLOUD?'البيانات محفوظة في قاعدة البيانات السحابية وتتزامن بين كل الأجهزة. يمكنك تنزيل نسخة للاحتفاظ بها عندك.':'البيانات محفوظة في هذا الجهاز فقط. نزّل نسخة احتياطية بانتظام واحفظها في مكان آمن.')+' آخر نسخة نزّلتها: '+(S.bk?fmtT(S.bk):'لم تُؤخذ بعد')+'.'+(CLOUD?'<br>النسخ التلقائية: الأسعار تنحفظ كل يوم، والشهر كامل كل 7 أيام. آخر نسخة كاملة: '+(S.bka?fmtT(S.bka):'لم تُعمل بعد')+'.'+(BKP.err=='permission-denied'?'<br><b class="noph">النسخ التلقائية واقفة: انشر قواعد Firebase الجديدة.</b>':''):'')+'</p><div class="row"><button type="button" class="btn" onclick="backup()">'+ic('archive',18)+'تنزيل نسخة</button>'+(CLOUD?'<button type="button" class="btn" onclick="bkSheet()">'+ic('archive',18)+'النسخ التلقائية</button><button type="button" class="btn" onclick="document.getElementById(\'bfc\').click()">استرجاع الناقص من ملف</button><input id="bfc" type="file" accept="application/json,.json" hidden onchange="restoreFile(this)">':'<button type="button" class="btn" onclick="document.getElementById(\'bf\').click()">استرجاع نسخة</button><input id="bf" type="file" accept="application/json,.json" hidden onchange="restore(this)">')+'</div>')+
     (isDemo()?sec('التجهيز للإطلاق','<p class="mu" style="margin-bottom:12px">التطبيق الآن في وضع التجربة بحسابات تجريبية كلمات مرورها معروفة. عند بدء التشغيل الفعلي تُحذف الطلبات والحسابات التجريبية وتختار كلمة مرور جديدة للمدير.</p><div class="row"><button type="button" class="btn pri" onclick="goLive()">بدء التشغيل الفعلي</button><button type="button" class="btn bad" onclick="resetAll()">إعادة ضبط التجربة</button></div>'):'')+
     (CLOUD&&!S.live?sec('بدء التشغيل الفعلي','<p class="mu" style="margin-bottom:12px">قبل أول يوم عمل امسح بيانات التجربة: تُحذف كل الطلبات والتسويات وتقارير الأرشيف، ويرجع ترقيم الطلبات إلى AF-1001. الحسابات والأسعار تبقى كما هي. هذا الخيار يظهر مرة واحدة فقط.</p><div class="row"><button type="button" class="btn pri" onclick="freshSheet()">مسح بيانات التجربة والبدء</button><button type="button" class="btn" onclick="keepData()">بياناتي حقيقية، أبقِها</button></div>'):'')}
   if(T=='zones'){
     return pg('الأسعار','حدّد سعر كل منطقة. مناطق طرابلس لها أسعارها، وكل مدينة خارجها بسعر واحد')+
     (S.zones.length?'':'<section class="card phreq"><h2 class="ct">'+ic('pin',18)+' قائمة الأسعار فاضية</h2><p class="mu" style="margin:4px 0 12px">الأسعار ما وصلتش من قاعدة البيانات، والمتاجر ما تقدرش تختار مدينة. اضغط «استرجاع الأسعار» ترجع مناطق طرابلس ومدن قائمة الأسعار، وكل منطقة مستعملة في طلبات الشهر بآخر سعر انحسب عليها. بعدها راجع الأسعار وعدّل اللي تبيه.</p><button type="button" class="btn pri block" onclick="zonesRestore()">'+ic('plus',18)+'استرجاع الأسعار</button></section>')+
-    zoneGroups().map(function(g){
+    bulkHtml()+zoneGroups().map(function(g){
       return '<h2 class="ct" style="margin:18px 0 10px">'+esc(g.h)+'</h2><div class="'+(g.one?'zg zl':'zg')+'">'+g.zs.map(function(z){
         return '<article class="card zc'+' zr'+'"><div class="zc-h"><b>'+esc(z.name)+'</b><button type="button" class="lnk oc'+(z.oc!=null?' fx':'')+'" data-id="'+esc(z.id)+'" onclick="ocSheet(this.dataset.id)">'+(z.oc!=null?'عمولة المكتب '+num(z.oc)+' د.ل':'عمولة المكتب باليد')+'</button></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" value="'+z.fee+'" aria-label="سعر '+esc(z.name)+'"><button type="button" class="btn sm pri" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div>'}).join('')+
     '<section class="card"><h2 class="ct">إضافة منطقة أو مدينة</h2><div class="g2"><div class="f"><label for="zn">الاسم</label><input id="zn" placeholder="مثال: جنزور أو طريق المطار"></div><div class="f"><label for="zcy">تابعة لمدينة (اختياري)</label><input id="zcy" list="zcl" placeholder="فارغ = مدينة مستقلة"><datalist id="zcl">'+cityList().map(function(k){return '<option value="'+esc(k)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'}
