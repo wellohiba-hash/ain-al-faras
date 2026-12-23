@@ -1,0 +1,60 @@
+// Customer pickup from the office, late orders, delivered orders without a driver, hand-corrected statuses, settlement re-check, CSV.
+const { chromium } = require('playwright');
+const APP = process.argv[2];
+let bad = 0;
+const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== undefined ? ' :: ' + JSON.stringify(x) : '')); if (!c) bad++; };
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar' })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route(/gstatic|googleapis/, r => r.abort());
+  await p.goto('file://' + APP);
+  await p.evaluate(() => {
+    const d = seed(), n = Date.now(), D = 864e5, z = d.zones.find(q => q.oc == null) || d.zones[0];
+    const mk = (i, st, x) => Object.assign({ id: 'AF-' + i, store: 'store1', cust: 'زبون ' + i, phone: '0912345678', addr: 'عنوان', map: '', note: '', zone: z.id, zname: z.name, cod: 100, fee: 20, comm: 5, drv: 15, status: st, driver: 'driver1', ar: '', ts: n - 10 * D, log: [{ s: 'created', t: n - 10 * D }, { s: 'assigned', d: 'driver1', t: n - 5 * D }] }, x);
+    d.orders = [mk(1001, 'pending', { driver: '' }), mk(1002, 'out'), mk(1003, 'out'), mk(1004, 'failed', { reason: 'لا يرد' }), mk(1005, 'atoffice'), mk(1006, 'delivered', { driver: '' }),
+      mk(1007, 'out', { log: [{ s: 'created', t: n - 10 * D }, { s: 'assigned', d: 'driver1', t: n - D }] }), mk(1008, 'pending', { driver: '', cust: '=HYPERLINK("http://x","y")', phone: '+218912345678' })];
+    d.next = 1009; localStorage.setItem('af_v1', JSON.stringify(d));
+  });
+  await p.reload(); await p.fill('#lu', 'admin'); await p.fill('#lp', 'admin123'); await p.click('.lform button[type=submit]'); await p.waitForSelector('nav.nav');
+  await p.evaluate(() => { window.print = () => {}; });
+  const yes = async () => { await p.waitForSelector('#ay'); await p.click('#ay'); await p.waitForTimeout(80); };
+  const get = i => p.evaluate(i => { const o = findO('AF-' + i); return [o.status, o.driver, o.comm, o.drv, !!o.pk]; }, i);
+
+  check('O1 only orders kept 3 days or more are late', JSON.stringify(await p.evaluate(() => S.orders.filter(isLate).map(o => o.id))) === '["AF-1002","AF-1003"]');
+  await p.evaluate(() => setF('late'));
+  check('O2 the late filter lists them', await p.locator('#ol .oc').count() === 2 && (await p.locator('#ol').innerText()).includes('5 أيام'));
+  await p.evaluate(() => setF(''));
+  await p.evaluate(() => pickUp('AF-1001')); await yes();
+  check('O3 pickup from the office: no driver, whole fee to the office', JSON.stringify(await get(1001)) === JSON.stringify(['delivered', '', 20, 0, true]), await get(1001));
+  check('O4 a delivered order without a driver is flagged', await p.evaluate(() => noDrvSec().includes('AF-1006') && !noDrvSec().includes('AF-1001')));
+  await p.evaluate(() => setDrv('AF-1006', 'driver1')); await yes();
+  check('O5 naming its driver puts the cash in his account', JSON.stringify(await get(1006)) === JSON.stringify(['delivered', 'driver1', 5, 15, false]) && await p.evaluate(() => held('driver1')) === 100);
+
+  await p.evaluate(() => setStatus('AF-1002', 'delivered')); await yes();
+  await p.evaluate(() => setStatus('AF-1004', 'atoffice')); await yes();
+  await p.evaluate(() => setStatus('AF-1005', 'returned')); await yes();
+  await p.evaluate(() => { const t = ymdv(Date.now()); printDelivered('driver1', rng(t, t), S.orders); }); await p.waitForTimeout(60);
+  check('O6 an order set to delivered by hand is on today\'s delivered sheet', (await p.locator('#prt').innerText()).includes('AF-1002'));
+
+  // the data changes while the confirmation is open: nothing is recorded
+  await p.evaluate(() => { settle('store', 'store1'); });
+  await p.waitForSelector('#ay'); await p.evaluate(() => { findO('AF-1002').cod = 90; }); await p.click('#ay'); await p.waitForTimeout(80);
+  check('O7 a settlement whose amount changed meanwhile is refused', await p.evaluate(() => !(S.setl || []).length && !S.orders.some(o => o.sp)));
+  await p.evaluate(() => { closeSheet(); findO('AF-1002').cod = 100; settle('store', 'store1'); }); await yes();
+  const st = await p.evaluate(() => S.setl[0]);
+  check('O8 the store gets cod minus fee of its three delivered orders', st.amt === 240 && st.n === 3, st);
+  await p.waitForTimeout(450); await yes(); await p.waitForTimeout(100);
+  const sh = await p.locator('#prt').innerText();
+  check('O9 the statement lists the return corrected by hand', sh.includes('AF-1005') && sh.includes('AF-1001'));
+  await p.evaluate(() => settle('driver', 'driver1')); await yes();
+  const dv = await p.evaluate(() => S.setl[0]);
+  check('O10 the driver pays for his two orders only, not the pickup', dv.amt === 170 && dv.n === 2, dv);
+  await p.waitForTimeout(450); await yes(); await p.waitForTimeout(100);
+  check('O11 his statement lists the return brought to the office', (await p.locator('#prt').innerText()).includes('AF-1004'));
+  check('O12 a settled pickup counts as finished', await p.evaluate(() => finOrd(findO('AF-1001'))));
+  const csv = await p.evaluate(() => { let t = ''; const f = saveFile; saveFile = (n, x) => { t = x; }; exportCsv(); saveFile = f; return t; });
+  check('O13 a name that starts like a formula is exported as text, phones stay as typed', csv.includes("'=HYPERLINK") && csv.includes('+218912345678') && !csv.includes("'+218") && csv.includes('استلام من المكتب'));
+  check('O14 no page errors', errs.length === 0, errs);
+  await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL OFFICE CHECKS PASSED'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error('TEST CRASH', e); process.exit(1); });
