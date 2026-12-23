@@ -66,6 +66,12 @@ const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== un
   await p.emulateMedia({ media: 'screen' }); await p.setViewportSize({ width: 390, height: 844 });
   await p.evaluate(() => { T = 'zones'; render(); });
   check('O22 the price list comes before the commission tool', await p.evaluate(() => !!(document.getElementById('zgs').compareDocumentPosition(document.getElementById('bulk')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  await p.setViewportSize({ width: 360, height: 740 }); await p.evaluate(() => { T = 'fin'; render(); });
+  const fx = await p.evaluate(() => ({ stl: [...document.querySelectorAll('.stl')].every(r => r.scrollWidth <= r.clientWidth && r.querySelector('.ut').offsetWidth >= 90), w: [...document.querySelectorAll('.stl')].map(r => [r.scrollWidth, r.clientWidth, r.querySelector('.ut').offsetWidth, r.offsetHeight]), n: document.querySelectorAll('.stl').length, tb: [...document.querySelectorAll('main .tb')].map(e => e.scrollWidth - e.clientWidth) }));
+  check('O23 on a 360px phone past settlements keep their shape and the finance tables show every column', fx.stl && fx.n > 0 && fx.tb.every(x => x <= 0), fx);
+  await p.evaluate(() => printSetl(S.setl[0].k)); 
+  check('O24 a settlement sheet carries the company name and phone', await p.evaluate(() => { const t = document.querySelector('#prt .lb-h').textContent; return t.includes('شركة عين الفرس') && t.includes('0910022099'); }));
+  await p.setViewportSize({ width: 390, height: 844 });
   // deleting an account: open work stops it, finished orders do not
   await p.evaluate(() => { delUser('driver1'); });
   check('O15 a driver who still holds parcels cannot be deleted, and the order is named', await p.locator('#ay').count() === 0 && await p.evaluate(() => !!usr('driver1') && document.body.innerText.includes('AF-1003')));
