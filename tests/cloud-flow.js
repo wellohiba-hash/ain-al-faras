@@ -83,7 +83,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     const s = await F(page);
     const cfg = s.docs['meta/config'];
     check('S1b config gets the zones version and the PDF towns', cfg && cfg.zv === 5 && cfg.zones.length > 50 && cfg.fees.x2 === 20 && cfg.fees.h1 === undefined, cfg && [cfg.zv, cfg.zones.length, cfg.fees.x2]);
-    check('S1b Daraj and Ghadames carry the fixed 20 office share', cfg && cfg.zones.find(z => z.name === 'درج').oc === 20 && cfg.zones.find(z => z.name === 'غدامس').oc === 20);
+    check('S1b Daraj and Ghadames carry the fixed 20 office share', ['درج', 'غدامس'].every(n => s.docs['meta/oc'].m[cfg.zones.find(z => z.name === n).id] === 20) && !cfg.zones.some(z => 'oc' in z));
     check('S1b Tripoli is split into its 47 areas, the two old blocks are gone', cfg && !cfg.zones.some(z => z.id === 'center' || z.id === 'sub') && cfg.fees.center === undefined && cfg.zones.filter(z => z.city === 'طرابلس').length === 47, cfg && cfg.zones.filter(z => z.city === 'طرابلس').length);
     check('S1b no page errors', page.errs.length === 0, page.errs);
     await ctx.close();
@@ -450,6 +450,40 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     check('S16 the admin adds a warehouse employee, phone optional', seen && !!u && u.role === 'staff' && (await ad.page.locator('main').innerText()).includes('موظف مخزن'), u);
     await ad.page.evaluate(() => showOrder('AF-1031')); check('S16b a step by a deleted employee still shows his username', (await ad.page.locator('.sheet').innerText()).includes('بواسطة gone1') && ad.page.errs.length === 0, ad.page.errs);
     await ad.ctx.close();
+  }
+
+  // S17: the office shares move out of meta/config, which stores and drivers can read, into meta/oc
+  {
+    const zs = () => [{ id: 'center', name: 'وسط البلاد', fee: 15, fixed: 1, oc: 4 }, { id: 'sub', name: 'ضواحي طرابلس', fee: 25, fixed: 1 }];
+    const cfg = zones => ({ zones, fees: { center: 15, sub: 25 }, period, closedFor: '', bk: 0, live: 1, zv: 99 });
+    const pub = d => d['meta/config'].zones.filter(z => 'oc' in z).length;
+    const a = await newPage(browser, baseSeed({ docs: { 'meta/config': cfg(zs()) } })), p = a.page; await login(p, 'admin', 'secret123');
+    let d = (await F(p)).docs;
+    check('S17 the shares are moved to the admin-only document', pub(d) === 0 && JSON.stringify(d['meta/oc']) === '{"m":{"center":4}}', d['meta/oc']);
+    check('S17b the admin still sees them and they still apply', await p.evaluate(() => zoneOc({ zone: 'center' })) === 4 && d['orders/AF-1004'].comm === 4, d['orders/AF-1004'].comm);
+    await p.evaluate(() => { ocSheet('sub'); document.getElementById('ocx').value = '7'; }); await p.click('.sheet button:has-text("حفظ")'); await p.waitForTimeout(250);
+    d = (await F(p)).docs; check('S17c a new share is saved there only', pub(d) === 0 && d['meta/oc'].m.sub === 7, d['meta/oc']);
+    await p.evaluate(() => { ocSheet('center'); document.getElementById('ocx').value = ''; }); await p.click('.sheet button:has-text("حفظ")'); await p.waitForTimeout(250);
+    d = (await F(p)).docs; check('S17d a cleared share stays cleared', !('center' in d['meta/oc'].m) && await p.evaluate(() => zoneOc({ zone: 'center' })) === null, d['meta/oc']);
+    await tab(p, 'الطلبات'); await p.click('.cmpb'); await p.waitForTimeout(150);
+    check('S18 the short list shows every order and opens it', await p.locator('.ocm').count() > 0 && await p.locator('#ol .oc:not(.ocm)').count() === 0);
+    await p.click('.ocm .lnk'); check('S18b the order opens from the short list', await p.locator('.sheet .code').count() === 1); await p.evaluate(() => closeSheet());
+    await p.reload(); await login(p, 'admin', 'secret123').catch(() => {}); check('S18c the choice is remembered', await p.locator('.ocm').count() > 0);
+    await tab(p, 'المستخدمون'); check('S18d delete is not in the list, it is inside edit', await p.locator('.udel').count() === 0); await p.evaluate(() => renameSheet('store1')); check('S18e', await p.locator('.sheet .udel').count() === 1); await p.evaluate(() => closeSheet());
+    const n = d && (await F(p)).writes.length; await p.waitForTimeout(400); check('S17e it settles, no endless writing', (await F(p)).writes.length === n && p.errs.length === 0, p.errs);
+    await a.ctx.close();
+    // the new page before the new rules are published: everything goes on as before
+    const b = await newPage(browser, baseSeed({ docs: { 'meta/config': cfg(zs()) } })), q = b.page; await q.evaluate(() => { window.__fake.opts.noOc = true; }); await login(q, 'admin', 'secret123');
+    await q.evaluate(() => { ocSheet('sub'); document.getElementById('ocx').value = '7'; }); await q.click('.sheet button:has-text("حفظ")'); await q.waitForTimeout(250);
+    d = (await F(q)).docs; check('S17f with the old rules the shares stay in the price list and saving works', pub(d) === 2 && !d['meta/oc'] && await q.locator('nav.nav').count() === 1 && q.errs.length === 0, q.errs);
+    await b.ctx.close();
+    const c = await newPage(browser, baseSeed({ docs: { 'meta/oc': { m: { center: 4 } } } })); await login(c.page, 'driver1', 'drv123');
+    check('S17g a driver cannot read the shares', await c.page.evaluate(() => DB.doc('meta/oc').get().then(() => 'READ', e => e.code)) === 'permission-denied');
+    // a step the driver's phone has not seen is kept when he delivers
+    await c.page.evaluate(() => { window.__fake.DBS['orders/AF-1001'].log.push({ s: 'told', t: 5, by: 'hassan' }); const o = findO('AF-1001'); o.status = 'delivered'; lg(o, { s: 'delivered', by: 'driver' }); save(); }); await c.page.waitForTimeout(250);
+    const lgs = (await F(c.page)).docs['orders/AF-1001'].log.map(e => e.s).join();
+    check('S17h delivering adds to the log and keeps steps the phone had not seen', lgs === 'created,assigned,told,delivered', lgs);
+    await c.ctx.close();
   }
 
   await browser.close();

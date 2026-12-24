@@ -25,10 +25,12 @@
     return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
   }
   function canRead(p) { p = String(p || ''); if (p.indexOf('backups') === 0) return isAdmin();
+    if (p === 'meta/oc') return !opts.oldRules && !opts.noOc && isAdmin();
     if (p.split('/')[0] === 'users') return isAdmin() || isStaff() || (ok() && p === 'users/' + me(cur().email));
     var mp = /^pod\/(.+)$/.exec(p); if (mp) { if (isAdmin()) return true; var pr = ok() && profile(cur()), o = DBS['orders/' + mp[1]]; return !!(pr && o && ((pr.role === 'store' && o.store === me(cur().email)) || (pr.role === 'driver' && o.driver === me(cur().email)))); }
     return ok(); }
   function canWrite(path, data, kind) {
+    if (opts.noOc && path === 'meta/oc') return false;
     if (opts.oldRules) return isAdmin();
     if (opts.noBackups && String(path).indexOf('backups/') === 0) return false;
     // a store or driver may change only its own phone number
@@ -99,7 +101,15 @@
     if (d !== undefined) CACHE[path] = clone(d); else delete CACHE[path];
     return Promise.resolve(snap(path, d));
   }
+  // arrayUnion is worked out before the rules look at the write, as on the real server
+  function resolve(o) {
+    var d = Object.assign({}, o.data);
+    Object.keys(d).forEach(function (k) { if (d[k] && d[k].__union) { var old = clone((DBS[o.path] || {})[k]) || [], has = old.map(function (x) { return JSON.stringify(x); });
+      d[k] = old.concat(clone(d[k].__union).filter(function (x) { return has.indexOf(JSON.stringify(x)) < 0; })); } });
+    return Object.assign({}, o, { data: d });
+  }
   function commit(ops) {
+    ops = ops.map(resolve);
     for (var i = 0; i < ops.length; i++) {
       var o = ops[i];
       if (!canWrite(o.path, o.data, o.kind)) return Promise.reject(denied());
@@ -195,6 +205,6 @@
     firestore: function () { return DEF_DB; }
   };
   firebase.auth.EmailAuthProvider = { credential: function (email, pw) { return { email: email, password: pw }; } };
-  firebase.firestore.FieldValue = { delete: function () { return SENT; } };
+  firebase.firestore.FieldValue = { delete: function () { return SENT; }, arrayUnion: function () { return { __union: [].slice.call(arguments) }; } };
   window.firebase = firebase;
 })();

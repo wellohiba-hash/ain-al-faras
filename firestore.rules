@@ -30,6 +30,11 @@ service cloud.firestore {
         && d().cod <= 1000000;
     }
     function logOk() { return d().log is list && d().log.size() <= 300; }
+    // the steps already written on an order can never be changed or dropped by a store, a driver or an employee: they only add to the end
+    function logKept() {
+      let old = resource.data.get('log', []);
+      return logOk() && (old.size() == 0 || (d().log.size() >= old.size() && d().log[0:old.size()] == old));
+    }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function zoneFee() { return get(/databases/$(database)/documents/meta/config).data.fees[request.resource.data.zone]; }
     // the fields a store may set on its own order (the status is checked separately)
@@ -60,7 +65,7 @@ service cloud.firestore {
     // the warehouse employee's steps: accept a request, give a parcel to a driver or take it back, receive a return,
     // hand a return or a cancelled parcel to its store, note that the customer was told. No money field, no delivery, no cancelling.
     function staffStepOk() {
-      return logOk() && d().log[d().log.size() - 1].by == me()
+      return logKept() && d().log[d().log.size() - 1].by == me()
         && changed().hasOnly(['status','driver','reason','log','back','snm','sph','dnm','dph'])
         && d().get('snm', '') is string && d().get('snm', '').size() <= 200 && d().get('sph', '') is string && d().get('sph', '').size() <= 40
         && d().get('dnm', '') is string && d().get('dnm', '').size() <= 200 && d().get('dph', '') is string && d().get('dph', '').size() <= 40
@@ -106,6 +111,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // the office's fixed share in each zone: stores, drivers and employees cannot read it
+    match /meta/oc {
+      allow read, write: if isAdmin();
+    }
+
     match /meta/counter {
       allow read: if ok();
       allow create, delete: if isAdmin();
@@ -129,17 +139,17 @@ service cloud.firestore {
         || (isStaff() && resource.data.ar == '' && staffStepOk())
         // store edits its own order before it leaves for delivery
         || (isStore() && resource.data.store == me() && resource.data.status in ['request','pending']
-            && request.resource.data.status == resource.data.status && storeFields() && commOk()
+            && request.resource.data.status == resource.data.status && storeFields() && logKept() && commOk()
             && changed().hasOnly(['cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','log']))
         // store confirms it received a returned parcel from the office (returns carry no fee or commission)
         || (isStore() && resource.data.store == me() && resource.data.status == 'atoffice' && request.resource.data.status == 'returned'
-            && logOk() && changed().hasOnly(['status','log']))
+            && logKept() && changed().hasOnly(['status','log']))
         // store confirms it received a cancelled parcel back from the company
         || (isStore() && resource.data.store == me() && resource.data.status == 'cancelled' && request.resource.data.status == 'cancelled'
-            && request.resource.data.back is number && logOk() && changed().hasOnly(['back','log']))
+            && request.resource.data.back is number && logKept() && changed().hasOnly(['back','log']))
         // driver marks its own task delivered or failed
         || (isDriver() && resource.data.driver == me() && resource.data.status == 'out' && request.resource.data.status in ['delivered','failed']
-            && logOk() && d().get('reason', '') is string && d().get('reason', '').size() <= 500
+            && logKept() && d().get('reason', '') is string && d().get('reason', '').size() <= 500
             && changed().hasOnly(['status','reason','log','pod']));
 
       // once a parcel is in the warehouse only the admin can delete its order
