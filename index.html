@@ -465,7 +465,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261224.1500';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261224.1850';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -592,7 +592,7 @@ function onOrd(u,nm,ph){var r='';if(u)S.orders.some(function(o){if(o.store==u&&o
 function un(u){var x=S.users.filter(function(a){return a.u==u})[0];return x?x.name:onOrd(u,1)||'—'}
 function stamp(o){var n=0,put=function(k,v){if(v?o[k]!==v:k in o){if(v)o[k]=v;else delete o[k];n=1}},a=usr(o.store),d=o.driver?usr(o.driver):null;
   if(a){put('snm',a.name);put('sph',a.ph||'')}if(d){put('dnm',d.name);put('dph',d.ph||'')}else if(!o.driver){put('dnm','');put('dph','')}return n}
-function stampAll(){if(!CLOUD||!U||U.role!='admin')return 0;var n=0;S.orders.forEach(function(o){n+=stamp(o)});return n}
+function stampAll(){if(!CLOUD||!U||U.role!='admin')return 0;var n=0;S.orders.forEach(function(o){var c=JSON.parse(JSON.stringify(o));if(stamp(c)&&!brake(o.id+'|'+[c.snm,c.sph,c.dnm,c.dph].join('|')))n+=stamp(o)});return n}
 /* phone numbers of stores and drivers: required, shown to the customer on the label and in the ready messages */
 function uph(u){var x=S.users.filter(function(a){return a.u==u})[0];return x?(x.ph?String(x.ph):''):String(onOrd(u,0))}
 function noPh(){return !!U&&!ofc()&&!uph(U.u)}
@@ -950,8 +950,12 @@ function autoComm(o){if(o.comm!=null||o.ar||o.dp||!/^(request|pending|out|delive
 function autoComms(){if(!U||U.role!='admin')return;var n=0;if(S.zones.length)S.orders.forEach(function(o){n+=autoComm(o)});n+=markDone();if(!BOOT)n+=stampAll();if(n)save()}
 /* cloud: a finished order is marked ar='d' and drops out of the admin's live list (ar=='');
    the finished ones load only for المالية, الأرشيف and المستخدمون, or before a month close, export or backup */
+/* brake: two open devices that judge an order differently (one still on an older version) would undo each other's
+   automatic change forever and use up the day's Firebase quota. The same automatic change is made at most twice in 10 minutes. */
+var BRK={};
+function brake(k){var t=Date.now(),l=(BRK[k]||[]).filter(function(x){return t-x<6e5});if(l.length>=2){BRK[k]=l;return true}l.push(t);BRK[k]=l;return false}
 function markDone(){if(!CLOUD||!U||U.role!='admin'||BOOT)return 0;var n=0;
-  S.orders.forEach(function(o){var f=finOrd(o);if(o.ar===''&&f){o.ar='d';n++}else if(o.ar==='d'&&!f){o.ar='';n++}});return n}
+  S.orders.forEach(function(o){var f=finOrd(o);var v=o.ar===''&&f?'d':o.ar==='d'&&!f?'':null;if(v===null||brake(o.id+'|ar'+v))return;o.ar=v;n++});return n}
 function needDone(cb){if(!CLOUD||!U||U.role!='admin'||!DB||DONE.ok){if(cb)cb();return}if(cb)DONE.cbs.push(cb);if(DONE.on)return;DONE.on=1;
   UN.push(DB.collection('orders').where('ar','==','d').onSnapshot(function(sn){if(!U)return;OL.d=sn.docs.map(function(d){return d.data()});OL.dt=Date.now();setOrders();
     if(!DONE.ok){DONE.ok=1;var c=DONE.cbs;DONE.cbs=[];c.forEach(function(f){try{f()}catch(e){}});if(!SH)render();else STALE=1}else sync()},
@@ -1756,6 +1760,7 @@ function dbg(e){DERR=e?String(e.code||'')+' | '+String(e.message||e).slice(0,220
 function foot(){return '<p class="mu" dir="ltr" style="text-align:center;font-size:11.5px;word-break:break-word">'+esc((VER?'v'+VER:'')+(DERR?'  ·  '+DERR:''))+'</p>'}
 function fbErr(e){var c=String((e&&e.code)||'');
   if(/network|unavailable|offline/.test(c))return 'لا يوجد اتصال بالإنترنت';
+  if(/resource-exhausted/.test(c))return 'انتهت حصة Firebase المجانية لليوم، وتعود صباح الغد';
   if(/permission-denied/.test(c))return 'لا تملك صلاحية هذه العملية';
   if(/wrong-password|invalid-credential|user-not-found|invalid-login|invalid-email/.test(c))return 'اسم المستخدم أو كلمة المرور غير صحيحة';
   if(/too-many-requests/.test(c))return 'محاولات كثيرة، انتظر قليلاً ثم حاول';
@@ -1826,6 +1831,13 @@ function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collectio
   if(r=='admin')on('a',C('archive').orderBy('t','desc').limit(36),function(sn){S.archive=sn.docs.map(function(d){return d.data()});SHD.ar={};S.archive.forEach(function(x){SHD.ar[x.k]=1})})}
 function ready(){if(BOOT!='load'||!U)return;var need=['u','c','n','o','s'].concat(U.role=='admin'?['a','oc']:U.role=='staff'?[]:['d']);
   if(!need.every(function(k){return RD[k]}))return;BOOT='';if(U.role=='admin'&&SHD.ok){if(S.zv<ZV){zonesUpgrade();save()}else if(OCS.ok&&!SHD.cfg)save();autoClose();setTimeout(autoBackup,3000)}ENTER=1;render();window.scrollTo(0,0)}
+/* an app left open for days keeps running its old version: ask the server (headers only) whether a newer page was published,
+   and reload when nothing is open or being typed. Once per published version, so it can never reload in a circle. */
+var UPD={v:'',n:0,t:0};
+function updCheck(){if(!CLOUD||!/^https/.test(location.protocol)||document.hidden||Date.now()-UPD.t<6e5)return;UPD.t=Date.now();
+  fetch('./',{method:'HEAD',cache:'no-store'}).then(function(r){var v=r.ok&&(r.headers.get('last-modified')||r.headers.get('etag'));if(!v)return;if(!UPD.v)UPD.v=v;else if(v!=UPD.v){UPD.n=v;updGo()}}).catch(function(){})}
+function updGo(){if(!UPD.n||BUSY||PODIMG||(U&&!calm()))return;try{if(sessionStorage.getItem('af_upd')==UPD.n)return;sessionStorage.setItem('af_upd',UPD.n)}catch(e){return}location.reload()}
+if(CLOUD){setTimeout(updCheck,4000);setInterval(function(){updCheck();updGo()},6e4);document.addEventListener('visibilitychange',updCheck)}
 /* re-render on remote changes only when it cannot disturb the user: no open sheet, no focused field, no half-filled form */
 function calm(){var ae=document.activeElement;if(SH||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))return false;if(LIVE[T])return true;
   var f=document.querySelectorAll('main input,main textarea');for(var i=0;i<f.length;i++)if(f[i].type!='file'&&f[i].value!==f[i].defaultValue)return false;return true}

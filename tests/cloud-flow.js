@@ -486,6 +486,15 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await c.ctx.close();
   }
 
+  { // S30: an older version on another device keeps undoing our automatic change: we must stop answering
+    const x = await newPage(browser, baseSeed({ docs: { 'orders/AF-1060': { id: 'AF-1060', store: 'store1', cust: 'ز', phone: '0912345678', addr: 'ط', map: '', note: '', zone: 'sub', zname: 'ضواحي طرابلس', cod: 80, fee: 25, comm: 25, drv: 0, pk: 1, sp: now, status: 'delivered', driver: '', ar: '', ts: now, log: [{ s: 'created', t: now }] } } }));
+    await login(x.page, 'admin', 'secret123'); await tab(x.page, 'المالية');
+    const n = await x.page.evaluate(async () => { let c = 0; for (let i = 0; i < 25; i++) { await new Promise(r => setTimeout(r, 60)); if (window.__fake.DBS['orders/AF-1060'].ar === 'd') { c++; await DB.doc('orders/AF-1060').update({ ar: '' }); } } return c; });
+    check('S30 an automatic change that is undone again and again is dropped after two tries', n === 2, n);
+    check('S30b the quota message is in plain Arabic', await x.page.evaluate(() => fbErr({ code: 'resource-exhausted' }).includes('حصة Firebase')) && x.page.errs.length === 0, x.page.errs);
+    await x.ctx.close();
+  }
+
   await browser.close();
   results.forEach(r => console.log(r));
   console.log(failures ? failures + ' FAILED' : 'ALL CLOUD CHECKS PASSED');
