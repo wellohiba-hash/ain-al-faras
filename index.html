@@ -225,6 +225,9 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:36px;backgroun
   .tb th,.tb td{padding-inline:5px;font-size:13px}}
 .tel{display:inline-block;padding-block:7px;margin-block:-7px}
 
+/* which employee did a step */
+.tl .by{display:block;font-size:12.5px;font-weight:500;color:var(--nav-on)}
+
 /* order cards */
 .ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
 .oc{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 14px;cursor:pointer;transition:border-color .15s}
@@ -457,16 +460,17 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261224.0215';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261224.0300';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
 var REASONS=['الزبون لا يرد','رفض الاستلام','العنوان غير صحيح','طلب التأجيل','سبب آخر'],FR='';
 var CANCEL_REASONS=['طلب مكرر','خطأ في الإدخال','ألغاه الزبون','الزبون غير متوفر نهائياً','سبب آخر'],CR='';
 var STATUSES=['pending','out','delivered','failed','atoffice','returned'];
-var RL={admin:'الإدارة',store:'متجر',driver:'مندوب'};
+var RL={admin:'الإدارة',store:'متجر',driver:'مندوب',staff:'موظف مخزن'};
 var MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-var TABS={
+/* staff: the warehouse employee. Takes orders in, hands them to drivers, takes returns back and prints. No money, prices, accounts, cancelling or deleting. */
+var TABS={staff:[['orders','الطلبات','box']],
   admin:[['orders','الطلبات','box'],['fin','المالية','wallet'],['zones','الأسعار','pin'],['users','المستخدمون','users'],['arch','الأرشيف','archive']],
   store:[['new','طلب جديد','plus'],['mine','طلباتي','list'],['fin','المالية','wallet']],
   driver:[['tasks','المهام','nav'],['fin','المالية','wallet']]};
@@ -515,6 +519,7 @@ function archived(o){return o.status=='delivered'||doneRet(o)}
 function settled(o){return !!(o.dp||o.sp)}
 function pkey(p){return String(p).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'')}
 function canCancel(o){return ['request','pending','out','failed','atoffice','delivered'].indexOf(o.status)>=0&&!settled(o)}
+function ofc(){return !!U&&(U.role=='admin'||U.role=='staff')}
 function canEdit(o){if(!U||!o)return false;if(U.role=='admin')return ['request','pending','out','failed','atoffice'].indexOf(o.status)>=0&&!settled(o);return U.role=='store'&&o.store==U.u&&(o.status=='request'||o.status=='pending')}
 function canDelete(o){if(!U||!o||settled(o))return false;return U.role=='admin'||(U.role=='store'&&o.store==U.u&&o.status=='request')}
 function ym(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
@@ -585,7 +590,7 @@ function stamp(o){var n=0,put=function(k,v){if(v?o[k]!==v:k in o){if(v)o[k]=v;el
 function stampAll(){if(!CLOUD||!U||U.role!='admin')return 0;var n=0;S.orders.forEach(function(o){n+=stamp(o)});return n}
 /* phone numbers of stores and drivers: required, shown to the customer on the label and in the ready messages */
 function uph(u){var x=S.users.filter(function(a){return a.u==u})[0];return x?(x.ph?String(x.ph):''):String(onOrd(u,0))}
-function noPh(){return !!U&&U.role!='admin'&&!uph(U.u)}
+function noPh(){return !!U&&!ofc()&&!uph(U.u)}
 function phOk(v){return okPhone(v)&&/^[+\d\s-]+$/.test(v)}
 function telA(p){return p?'<a class="ltr tel" href="tel:'+esc(dg(p))+'">'+esc(p)+'</a>':'<span class="mu">بدون رقم</span>'}
 function findO(id){return S.orders.filter(function(x){return x.id==id})[0]}
@@ -622,7 +627,7 @@ function dDue(o){return !o.dp&&!o.pk&&o.status=='delivered'&&hasC(o)}
 function sDue(o){return !o.sp&&o.status=='delivered'}
 function dNet(a){return a.reduce(function(t,o){return t+(o.status=='delivered'&&hasC(o)?o.cod-o.drv:0)},0)}
 function sNet(a){return a.reduce(function(t,o){return t+(o.status=='delivered'?o.cod-o.fee:0)},0)}
-function lg(o,e){if(!o.log)o.log=[{s:'created',t:o.ts||0}];e.t=Date.now();o.log.push(e)}
+function lg(o,e){if(!o.log)o.log=[{s:'created',t:o.ts||0}];e.t=Date.now();if(U&&U.role=='staff')e.by=U.u;o.log.push(e)}
 function num(n){return (Math.round(n*100)/100).toLocaleString('en-US')}
 function fm(n){return n<0?'<span class="ltr">−'+num(-n)+'</span> د.ل':num(n)+' د.ل'}
 function big(n){return num(n)+'<small>د.ل</small>'}
@@ -639,7 +644,7 @@ function toldMap(){if(!TOLD){try{TOLD=JSON.parse(localStorage.getItem('af_told')
 function needTell(o){if(o.status!='out'||!o.driver||!uph(o.driver))return false;var t=lt(o,'assigned');return !!t&&Date.now()-t<1728e5&&lt(o,'told')<t&&toldMap()[o.id]!==t}
 function told(id){var o=findO(id);if(!o||!U||!needTell(o))return;var m=toldMap(),t=lt(o,'assigned');m[id]=t;
   Object.keys(m).forEach(function(k){if(Date.now()-m[k]>1728e5)delete m[k]});try{localStorage.setItem('af_told',JSON.stringify(m))}catch(e){}
-  if(U.role=='admin'){lg(o,{s:'told'});save()}
+  if(ofc()){lg(o,{s:'told'});save()}
   setTimeout(function(){if(!U)return;if(document.getElementById('tells'))tellSheet();else if(!SH)render()},400)}
 function smsUrl(o){var n=String(o.phone).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'');
   return 'sms:+218'+n+'?&body='+encodeURIComponent('عين الفرس: طلبك '+o.id+' مع المندوب '+un(o.driver)+' '+uph(o.driver))}
@@ -706,7 +711,7 @@ function copyTxt(t,m){var ok=function(){toast(m||'تم النسخ')},fail=functi
   try{navigator.clipboard.writeText(t).then(ok,fail)}catch(e){fail()}}
 
 /* ---- actions ---- */
-function home(r){return{admin:'orders',store:'new',driver:'tasks'}[r]}
+function home(r){return{admin:'orders',staff:'orders',store:'new',driver:'tasks'}[r]}
 function fill(u,p){document.getElementById('lu').value=u;document.getElementById('lp').value=p}
 function togglePw(){var i=document.getElementById('lp'),b=document.getElementById('eyeb'),show=i.type=='password';i.type=show?'text':'password';b.innerHTML=ic(show?'eyeoff':'eye',20);b.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور')}
 function login(){var u=document.getElementById('lu').value.trim(),p=document.getElementById('lp').value,le=document.getElementById('le');
@@ -730,8 +735,8 @@ function newOrder(store,v){
   if(!okPhone(v.phone)){toast('رقم الهاتف غير صحيح');return}
   var z=zn(v.zone);if(!z.id){toast('اختر المنطقة');return}
   var now=Date.now(),o={id:'',store:store,cust:v.cust,phone:v.phone,addr:v.addr,map:v.map||'',note:v.note||'',zone:z.id,zname:z.name,cod:Math.max(0,+v.cod||0),
-    fee:z.fee,comm:null,drv:null,status:U.role=='admin'?'pending':'request',driver:'',ar:'',ts:now,log:[{s:'created',t:now}]};
-  if(U.role=='admin'){autoComm(o);if(CLOUD)stamp(o)}
+    fee:z.fee,comm:null,drv:null,status:ofc()?'pending':'request',driver:'',ar:'',ts:now,log:[{s:'created',t:now}]};
+  if(U.role=='staff')o.log[0].by=U.u;if(U.role=='admin')autoComm(o);if(ofc()&&CLOUD)stamp(o);
   var go=function(){if(CLOUD)addCloud(o);else placeLocal(o)};
   var dup=S.orders.filter(function(x){return x.store==store&&pkey(x.phone)==pkey(v.phone)&&['delivered','returned','cancelled'].indexOf(x.status)<0})[0];
   if(dup){ask('لدى هذا المتجر طلب مفتوح لنفس الرقم: '+dup.id+' ('+ST[dup.status]+'). هل تريد إنشاء طلب جديد؟',go,'pri','إنشاء طلب جديد');return}
@@ -758,13 +763,14 @@ function cust(v){var o=S.orders.filter(function(x){return x.store==U.u&&x.cust==
   if(zoneSet('cz',o.zone))zfee()}
 function assign(id,d,force){var o=findO(id);if(!o||o.status=='cancelled')return;if(o.status=='request'){toast('اقبل طلب الشحن أولاً ثم أدخله المخزن');render();return}
   if(d&&!uph(d)){toast('المندوب '+un(d)+' بدون رقم هاتف. أضفه من المستخدمين أولاً');closeSheet();showOrder(id);return}
+  if(d&&U.role=='staff'&&overCash(d)){toast('المندوب '+un(d)+' بلغ حد التحصيل. راجع المدير قبل تعيين طلبات جديدة له');closeSheet();render();return}
   if(d&&!force&&overCash(d)){ask('المندوب '+un(d)+' بحوزته '+num(held(d))+' د.ل من التحصيل، أكثر من الحد ('+num(S.cashMax)+' د.ل). هل تريد تعيين الطلب '+id+' له على أي حال؟',function(){assign(id,d,1)},'pri','تعيين على أي حال');return}
   o.driver=d;o.status=d?'out':'pending';o.reason='';lg(o,d?{s:'assigned',d:d}:{s:'unassigned'});
   save();closeSheet();HL=id;render();HL='';toast(d?'تم تعيين الطلب '+id+' إلى '+un(d):'أُعيد الطلب '+id+' إلى الانتظار')}
 /* the admin accepts a store's shipping request: it moves into the warehouse, and only from there can it go to a driver */
-function accept(id){var o=findO(id);if(!o||!U||U.role!='admin'||o.status!='request'){toast('هذا الطلب ليس طلب شحن جديداً');return}
+function accept(id){var o=findO(id);if(!o||!ofc()||o.status!='request'){toast('هذا الطلب ليس طلب شحن جديداً');return}
   o.status='pending';lg(o,{s:'accepted'});save();closeSheet();HL=id;render();HL='';toast('تم قبول الطلب '+id+' وإدخاله المخزن')}
-function acceptAll(){var n=S.orders.filter(function(o){return o.status=='request'}).length;if(!n||!U||U.role!='admin')return;
+function acceptAll(){var n=S.orders.filter(function(o){return o.status=='request'}).length;if(!n||!ofc())return;
   ask('قبول '+n+' طلب شحن وإدخالها المخزن؟',function(){var c=0;S.orders.forEach(function(o){if(o.status=='request'){o.status='pending';lg(o,{s:'accepted'});c++}});save();render();toast('تم قبول '+c+' طلب وإدخالها المخزن')},'pri','قبول الكل')}
 /* proof of delivery: the driver photographs the parcel at the customer's; the photo, shrunk to ~60 KB, is kept in pod/{id}
    (outside the order, so lists stay light) and the order gets pod = time. Photos older than the month before are removed at month close. */
@@ -850,10 +856,10 @@ function unsettle(k){if(doneWait(function(){unsettle(k)}))return;var x=(S.setl||
     save();closeSheet();render();toast('تم التراجع عن التسوية')},'danger','التراجع')}
 function renameSheet(u){var a=usr(u);if(!a||!U||U.role!='admin')return;
   openSheet(shHead('تعديل البيانات')+'<div class="f"><label for="rn">الاسم الظاهر في التطبيق</label><input id="rn" value="'+esc(a.name)+'" data-focus></div>'+
-    (a.role=='admin'?'':'<div class="f"><label for="rph">رقم الهاتف (إجباري، يظهر للزبون)</label><input id="rph" type="tel" dir="ltr" inputmode="tel" value="'+esc(a.ph||'')+'" placeholder="09xxxxxxxx"></div>')+
+    (a.role=='admin'?'':'<div class="f"><label for="rph">رقم الهاتف '+(a.role=='staff'?'(اختياري)':'(إجباري، يظهر للزبون)')+'</label><input id="rph" type="tel" dir="ltr" inputmode="tel" value="'+esc(a.ph||'')+'" placeholder="09xxxxxxxx"></div>')+
     '<button type="button" class="btn pri big block" data-u="'+esc(u)+'" onclick="renameUser(this.dataset.u)">حفظ</button>')}
 function renameUser(u){var a=usr(u),v=document.getElementById('rn').value.trim(),pe=document.getElementById('rph'),ph=pe?pe.value.trim():'';if(!a)return;if(!v){toast('اكتب الاسم');return}
-  if(pe&&!phOk(ph)){toast(ph?'رقم الهاتف غير صحيح':'رقم الهاتف إجباري');return}
+  if(pe&&!phOk(ph)&&!(a.role=='staff'&&!ph)){toast(ph?'رقم الهاتف غير صحيح':'رقم الهاتف إجباري');return}
   var d={name:v};if(pe)d.ph=ph;
   if(CLOUD){DB.doc('users/'+u).update(d).then(function(){closeSheet();toast('تم حفظ البيانات')},function(e){toast('تعذّر الحفظ: '+fbErr(e))});return}
   a.name=v;if(pe)a.ph=ph;save();closeSheet();render();toast('تم حفظ البيانات')}
@@ -866,12 +872,12 @@ function phCard(){if(!noPh())return '';
     '<div class="zc-f"><input id="myph0" type="tel" dir="ltr" inputmode="tel" placeholder="09xxxxxxxx" aria-label="رقم هاتفك"><button type="button" class="btn sm pri" onclick="saveMyPh(\'myph0\')">حفظ</button></div></section>'}
 function atOffice(id){var o0=findO(id);if(!o0)return;
   ask('تأكيد استلام الراجع '+id+' من المندوب '+un(o0.driver)+'؟',function(){var o=findO(id);if(!o||o.status!='failed')return;o.status='atoffice';lg(o,{s:'atoffice',d:o.driver});save();closeSheet();HL=id;render();HL='';toast('تم استلام الراجع '+id+' في المكتب')},'pri','تأكيد الاستلام')}
-function toStore(id){var o=findO(id);if(!o)return;var adm=U.role=='admin',cx=isCancel(o);
+function toStore(id){var o=findO(id);if(!o)return;var adm=ofc(),cx=isCancel(o);
   if(!(cx?needsBack(o):(o.status=='atoffice'||(adm&&o.status=='failed'))))return;
   var what=cx?'الطرد الملغى ':'الراجع ';
   ask((adm?'تأكيد تسليم '+what+id+' إلى '+un(o.store)+'؟':'تأكيد استلام '+what+id+' من الشركة؟')+(cx?'':' الرواجع بدون رسوم ولا عمولة.'),
     function(){o=findO(id);if(!o)return;if(isCancel(o)){if(!needsBack(o))return;o.back=Date.now();lg(o,{s:'back',by:U.u})}
-      else{if(!(o.status=='atoffice'||(U.role=='admin'&&o.status=='failed')))return;o.status='returned';lg(o,{s:'returned',by:U.u})}
+      else{if(!(o.status=='atoffice'||(ofc()&&o.status=='failed')))return;o.status='returned';lg(o,{s:'returned',by:U.u})}
       save();closeSheet();HL=id;render();HL='';toast(cx?'تم تسجيل تسليم الطرد '+id+' للمتجر':'تم تسجيل الراجع '+id)},'pri',adm?'تم التسليم للمتجر':'تأكيد الاستلام')}
 /* the admin hands back everything waiting for one store at once */
 function backSheet(){var by={};S.orders.filter(backWait).forEach(function(o){by[o.store]=(by[o.store]||0)+1});var ks=Object.keys(by);
@@ -891,7 +897,7 @@ function held(d){return r2(S.orders.filter(function(o){return o.driver==d&&o.sta
 /* cash the driver holds on delivered orders that have no commission yet: outside his account, so it is always shown next to it */
 function noComm(d){return S.orders.filter(function(o){return o.driver==d&&o.status=='delivered'&&!o.dp&&!hasC(o)})}
 function overCash(d){var m=+S.cashMax||0;return m>0&&held(d)>=m}
-function cashCard(){var m=+S.cashMax||0;if(!m)return '';var l=S.users.filter(function(u){return u.role=='driver'&&overCash(u.u)});if(!l.length)return '';
+function cashCard(){var m=+S.cashMax||0;if(!m||U.role!='admin')return '';var l=S.users.filter(function(u){return u.role=='driver'&&overCash(u.u)});if(!l.length)return '';
   return '<section class="card phreq cashw"><h2 class="ct">'+ic('wallet',18)+' مناديب تجاوزوا حد التحصيل</h2><p class="mu" style="margin:4px 0 8px">الحد المعتمد: '+fm(m)+'. يُنصح بالتسوية معهم قبل تعيين طلبات جديدة.</p>'+
     l.map(function(u){return '<div class="urow"><div class="ut"><b>'+esc(u.name)+'</b><span class="mu">'+(uph(u.u)?'<span class="ltr">'+esc(uph(u.u))+'</span>':'')+'</span></div><b class="amt">'+fm(held(u.u))+'</b><button type="button" class="btn sm pri" data-u="'+esc(u.u)+'" onclick="settle(\'driver\',this.dataset.u)">تسوية</button></div>'}).join('')+'</section>'}
 function saveSet(){var m=document.getElementById('cmax').value.trim(),r=document.getElementById('preq').checked;if(m!==''&&(isNaN(+m)||+m<0)){toast('أدخل مبلغاً صحيحاً، أو اترك الخانة فارغة');return}
@@ -1062,9 +1068,10 @@ function manualClose(){if(doneWait(manualClose))return;var n=S.orders.filter(fun
   if(!closeMonth(S.period)){toast(n?'سوِّ الحسابات أولاً، لا توجد طلبات مسوّاة للإغلاق':'لا توجد طلبات منتهية للإغلاق');return}
   S.closedFor=S.period;save();render();toast('تم إغلاق الشهر وأرشفة التقرير')},'pri','إغلاق الشهر')}
 function resetAll(){ask('إعادة ضبط بيانات التجربة؟ ستُحذف كل الطلبات.',function(){S=seed();save();out()},'danger','إعادة الضبط')}
+function urSet(){var f=document.getElementById('ur').value=='staff';document.getElementById('urn').hidden=!f;document.getElementById('ufl').textContent='رقم الهاتف '+(f?'(اختياري)':'(إجباري، يظهر للزبون)')}
 function addUser(){var g=function(i){return document.getElementById(i).value.trim()},u=g('uu').toLowerCase(),mn=CLOUD?6:4;
-  if(!g('un')||!u||!g('up')||!g('uf')){toast('يرجى تعبئة كل الحقول، رقم الهاتف إجباري');return}
-  if(!phOk(g('uf'))){toast('رقم الهاتف غير صحيح');return}
+  var sf=g('ur')=='staff';if(!g('un')||!u||!g('up')||(!sf&&!g('uf'))){toast(sf?'يرجى تعبئة الاسم واسم المستخدم وكلمة المرور':'يرجى تعبئة كل الحقول، رقم الهاتف إجباري');return}
+  if(g('uf')&&!phOk(g('uf'))){toast('رقم الهاتف غير صحيح');return}
   if(!/^[a-z0-9_-]{3,20}$/.test(u)){toast('اسم المستخدم: 3 أحرف إنجليزية أو أرقام على الأقل، بدون مسافات أو نقاط');return}
   if(g('up').length<mn){toast('كلمة المرور '+mn+' أحرف على الأقل');return}
   if(S.users.some(function(a){return a.u.toLowerCase()==u})){toast('اسم المستخدم موجود مسبقاً');return}
@@ -1088,9 +1095,9 @@ function setPw(u){var v=document.getElementById('np').value.trim(),mn=CLOUD?6:4;
   S.users.filter(function(x){return x.u==u})[0].p=v;save();closeSheet();toast('تم تغيير كلمة المرور')}
 function showAccount(){
   openSheet(shHead('حسابي')+'<div class="urow"><span class="av2">'+esc(U.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(U.name)+'</b><span class="mu ltr">@'+esc(U.u)+'</span></div><span class="chip">'+RL[U.role]+'</span></div>'+
-  (U.role!='admin'?'<div class="f"><label for="myph">رقم هاتفي (يظهر للزبون)</label><div class="zc-f"><input id="myph" type="tel" dir="ltr" inputmode="tel" value="'+esc(uph(U.u))+'" placeholder="09xxxxxxxx"><button type="button" class="btn sm pri" onclick="saveMyPh(\'myph\')">حفظ</button></div></div>':'')+
+  (!ofc()?'<div class="f"><label for="myph">رقم هاتفي (يظهر للزبون)</label><div class="zc-f"><input id="myph" type="tel" dir="ltr" inputmode="tel" value="'+esc(uph(U.u))+'" placeholder="09xxxxxxxx"><button type="button" class="btn sm pri" onclick="saveMyPh(\'myph\')">حفظ</button></div></div>':'')+
   '<details class="acc"><summary>تغيير كلمة المرور</summary><div class="accb"><div class="f"><label for="pw0">كلمة المرور الحالية</label><input id="pw0" type="password" dir="ltr" autocomplete="current-password"></div><div class="f"><label for="pw1">كلمة المرور الجديدة</label><input id="pw1" type="password" dir="ltr" autocomplete="new-password"></div><button type="button" class="btn pri block" onclick="chgPw()">حفظ كلمة المرور</button></div></details>'+
-  (U.role!='admin'?'<div class="urow"><span class="am-i">'+ic('bell',18)+'</span><div class="ut"><b>الإشعارات</b><span class="mu">'+(nState()=='granted'?'مفعّلة':nState()=='denied'?'مغلقة من إعدادات الهاتف':nState()=='na'?'غير مدعومة على هذا الجهاز':'غير مفعّلة')+'</span></div>'+(nState()=='default'?'<button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button>':'')+'</div>':'')+
+  (!ofc()?'<div class="urow"><span class="am-i">'+ic('bell',18)+'</span><div class="ut"><b>الإشعارات</b><span class="mu">'+(nState()=='granted'?'مفعّلة':nState()=='denied'?'مغلقة من إعدادات الهاتف':nState()=='na'?'غير مدعومة على هذا الجهاز':'غير مفعّلة')+'</span></div>'+(nState()=='default'?'<button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button>':'')+'</div>':'')+
   '<button type="button" class="btn bad big block" onclick="out()">'+ic('logout',20)+'تسجيل الخروج</button>')}
 function chgPw(){var a=document.getElementById('pw0').value,b=document.getElementById('pw1').value;
   if(CLOUD){if(b.length<6){toast('كلمة المرور الجديدة 6 أحرف على الأقل');return}var fu=FA.currentUser;
@@ -1105,7 +1112,7 @@ function adr(o){var a=String(o.addr||'').trim(),n=normAr(a);return n==normAr(znm
 function normAr(v){return String(v==null?'':v).toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function ocity(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?zcity(z):(o.zname||'')}
 var DF='',AV='',SF='',LIM=100;
-function match(o){var q=normAr(Q);if(U&&U.role=='admin'){if(T=='arch'?!(AV=='dl'?o.status=='delivered':AV=='ns'?(sDue(o)&&(!SF||o.store==SF)):doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false}return (!F||(F=='ret'?backWait(o):F=='late'?isLate(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
+function match(o){var q=normAr(Q);if(ofc()){if(T=='arch'?!(AV=='dl'?o.status=='delivered':AV=='ns'?(sDue(o)&&(!SF||o.store==SF)):doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false}return (!F||(F=='ret'?backWait(o):F=='late'?isLate(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
 function drvFilter(){return '<select aria-label="فلترة حسب المندوب" onchange="DF=this.value;render()"><option value="">كل المندوبين</option>'+S.users.filter(function(u){return u.role=='driver'}).map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>'}
 function refList(){var el=document.getElementById('ol');if(el)el.innerHTML=listHtml()}
 
@@ -1184,10 +1191,10 @@ var SC={m:'open',d:'',log:[],st:null,tm:0,last:'',lt:0,cv:null},KB={s:'',t:0,n:0
 var SCM=[['open','فتح الطلب'],['in','استلام في المخزن'],['drv','تسليم لمندوب'],['ret','استلام راجع']];
 var SCH={open:'امسح باركود أي طرد لعرض تفاصيله. جهاز السكانر يعمل مباشرة: وجّهه نحو الباركود واضغط.',in:'امسح الطرود الواردة من المتاجر: يُقبل طلب الشحن ويدخل المخزن.',drv:'اختر المندوب ثم امسح طروده تباعاً: تُعيَّن له مباشرة.',ret:'امسح الطرود الراجعة من المندوبين: تُسجَّل «استلمها المكتب».'};
 function bcNorm(s){s=String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');var m=/^(?:AF)?(\d{3,})$/.exec(s);return m?'AF-'+m[1]:''}
-function canSee(o){return U.role=='admin'||(U.role=='store'&&o.store==U.u)||(U.role=='driver'&&o.driver==U.u)}
+function canSee(o){return ofc()||(U.role=='store'&&o.store==U.u)||(U.role=='driver'&&o.driver==U.u)}
 function beep(k){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(k<0)return;var o=AC.createOscillator(),g=AC.createGain();o.frequency.value=k==1?1250:k==2?820:280;g.gain.value=.12;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+(k==0?.35:.12))}catch(e){}
   try{if(navigator.vibrate)navigator.vibrate(k==0?[90,60,90]:50)}catch(e){}}
-function scanSheet(){if(!U)return;var adm=U.role=='admin',drs=S.users.filter(function(u){return u.role=='driver'});if(!adm)SC.m='open';SC.log=[];if(!SC.d&&drs[0])SC.d=DF||drs[0].u;
+function scanSheet(){if(!U)return;var adm=ofc(),drs=S.users.filter(function(u){return u.role=='driver'});if(!adm)SC.m='open';SC.log=[];if(!SC.d&&drs[0])SC.d=DF||drs[0].u;
   openSheet(shHead(ic('scan',20)+' مسح الباركود')+
     (adm?'<div class="chips scm" role="group" aria-label="نوع المسح">'+SCM.map(function(x){return '<button type="button" class="chp'+(SC.m==x[0]?' on':'')+'" data-m="'+x[0]+'" aria-pressed="'+(SC.m==x[0])+'" onclick="scMode(this.dataset.m)">'+x[1]+'</button>'}).join('')+'</div>'+
       '<div class="f" id="scdw"'+(SC.m=='drv'?'':' hidden')+'><label for="scd">المندوب</label><select id="scd" onchange="SC.d=this.value">'+drs.map(function(d){return '<option value="'+esc(d.u)+'"'+(SC.d==d.u?' selected':'')+'>'+esc(d.name)+(d.ph?'':' (بدون رقم)')+'</option>'}).join('')+'</select></div>':'')+
@@ -1208,6 +1215,7 @@ function scApply(id){var o=findO(id);if(!o)return ['الطلب غير موجود
   if(SC.m=='in'){if(st=='request'){o.status='pending';lg(o,{s:'accepted'});save();return ['دخل المخزن — '+un(o.store),1]}
     return st=='pending'?['موجود في المخزن مسبقاً',2]:['حالته: '+ST[st],0]}
   if(SC.m=='drv'){var d=SC.d;if(!d)return ['اختر المندوب أولاً',0];if(!uph(d))return ['المندوب '+un(d)+' بدون رقم هاتف',0];
+    if(U.role=='staff'&&overCash(d))return ['المندوب بلغ حد التحصيل، راجع المدير',0];
     if(st=='out')return o.driver==d?['معيّن له مسبقاً',2]:['مع المندوب '+un(o.driver),0];
     if(st=='failed')return ['راجع مع '+un(o.driver)+'. استلمه في المكتب أولاً',0];
     if(st!='request'&&st!='pending'&&st!='atoffice')return ['حالته: '+ST[st],0];
@@ -1219,8 +1227,8 @@ function onScan(raw){if(!U)return;var id=bcNorm(raw),list=!!document.getElementB
   if(!id){beep(0);if(list)scAdd(String(raw).slice(0,24),'الباركود ليس كود طلب',0);else toast('الباركود ليس كود طلب');return}
   if(id==SC.last&&now-SC.lt<2500)return;SC.last=id;SC.lt=now;
   if(!findO(id)&&CLOUD&&U.role=='admin'&&!DONE.ok){SC.last='';needDone(function(){onScan(id)});return}
-  if(!list||SC.m=='open'||U.role!='admin'){var o=findO(id);
-    if(!o||!canSee(o)){beep(0);if(list)scAdd(id,'الطلب غير موجود'+(U.role=='admin'?'':' ضمن طلباتك'),0);else toast('الطلب '+id+' غير موجود');return}
+  if(!list||SC.m=='open'||!ofc()){var o=findO(id);
+    if(!o||!canSee(o)){beep(0);if(list)scAdd(id,'الطلب غير موجود'+(ofc()?'':' ضمن طلباتك'),0);else toast('الطلب '+id+' غير موجود');return}
     beep(1);showOrder(id);return}
   var r=scApply(id);beep(r[1]);scAdd(id,r[0],r[1]);if(r[1]==1)render()}
 function kbChar(e){var c=e.code||'',k=e.key||'',i;if(/^Key[A-Z]$/.test(c))return c.slice(3);if(/^(Digit|Numpad)\d$/.test(c))return c.slice(-1);if(c=='Minus'||c=='NumpadSubtract')return '-';
@@ -1286,7 +1294,7 @@ function asgT(o){var t=0;(o.log||[]).forEach(function(e){if(e.s=='assigned'&&e.d
 function printSheet(kind){var td=ymdv(Date.now()),drs=S.users.filter(function(u){return u.role=='driver'});
   if(kind=='driver'&&!drs.length){toast('لا يوجد مندوبون');return}
   openSheet(shHead(kind=='driver'?'كشف المندوب':'طباعة البوالص')+
-    (kind=='driver'?'<div class="f"><label for="pdr">المندوب</label><select id="pdr" onchange="pkind()">'+drs.map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div><div class="f"><label for="pty">نوع الكشف</label><select id="pty" onchange="pkind()"><option value="all">مع المندوب</option><option value="dl">تم التسليم</option></select></div>':'')+
+    (kind=='driver'?'<div class="f"><label for="pdr">المندوب</label><select id="pdr" onchange="pkind()">'+drs.map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select></div><div class="f"><label for="pty">نوع الكشف</label><select id="pty" onchange="pkind()"><option value="all">مع المندوب</option>'+(U.role=='admin'?'<option value="dl">تم التسليم</option>':'')+'</select></div>':'')+
     rangeHtml('p',td,td,'',{f:'00:00',t:'23:59'})+
     '<div id="plp">'+(kind=='driver'?'':lpBtn(kind))+'</div>'+
     '<p class="mu" id="pnt" style="margin:8px 0 14px">'+(kind=='driver'?'':'بوليصة لكل طلب مفتوح في القائمة الظاهرة، أُنشئ في هذه الفترة.')+'</p>'+
@@ -1381,7 +1389,7 @@ function printSetl(k){if(doneWait(function(){printSetl(k)}))return;var x=(S.setl
    account on the device, so changes made while the app was closed are announced on the next open. ---- */
 var NSEEN=null,NUSER='';
 function nState(){return 'Notification' in window?Notification.permission:'na'}
-function notifyCheck(){if(!U||U.role=='admin')return;if(NUSER!=U.u){NUSER=U.u;NSEEN=null;try{NSEEN=JSON.parse(localStorage.getItem('af_seen_'+U.u)||'null')}catch(e){}}
+function notifyCheck(){if(!U||ofc())return;if(NUSER!=U.u){NUSER=U.u;NSEEN=null;try{NSEEN=JSON.parse(localStorage.getItem('af_seen_'+U.u)||'null')}catch(e){}}
   var seen={},msgs=[];S.orders.forEach(function(o){if(U.role=='driver'?o.driver!=U.u:o.store!=U.u)return;var k=o.status+'|'+(o.driver||'');seen[o.id]=k;if(!NSEEN)return;var p=NSEEN[o.id];if(p===k)return;
     if(U.role=='driver'&&o.status=='out'&&p!=='out|'+U.u)msgs.push(['طلب جديد بعهدتك '+o.id,o.cust+' — '+ocity(o)+(o.cod>0?' — تحصيل '+fm(o.cod):''),o.id]);
     if(U.role=='store'&&o.status=='delivered'&&p&&p.indexOf('delivered|')!==0)msgs.push(['تم تسليم طلبك '+o.id,'وصل للزبون '+o.cust,o.id])});
@@ -1396,36 +1404,37 @@ var NLOG=[];
 function askNoti(){if(nState()=='na'){toast('هذا الجهاز لا يدعم الإشعارات');return}
   Notification.requestPermission().then(function(p){toast(p=='granted'?'تم تفعيل الإشعارات':'الإشعارات مغلقة. فعّلها من إعدادات التطبيق في الهاتف');if(SH)showAccount();else render()})}
 function hideNb(){try{localStorage.setItem('af_nb_'+U.u,'1')}catch(e){}render()}
-function notiBanner(){if(!U||U.role=='admin'||nState()!='default')return '';try{if(localStorage.getItem('af_nb_'+U.u))return ''}catch(e){}
+function notiBanner(){if(!U||ofc()||nState()!='default')return '';try{if(localStorage.getItem('af_nb_'+U.u))return ''}catch(e){}
   return '<div class="card nban"><span class="am-i">'+ic('bell',20)+'</span><p>'+(U.role=='driver'?'فعّل الإشعارات ليصلك تنبيه عند تعيين طلب جديد لك.':'فعّل الإشعارات ليصلك تنبيه عند تسليم طلبك للزبون.')+'</p><button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button><button type="button" class="btn icon sm ghost" aria-label="إخفاء" onclick="hideNb()">'+ic('x',16)+'</button></div>'}
 
 /* ---- order detail sheet ---- */
 function una(u){var n=un(u);return n=='—'?'مندوب':n}
 function tlHtml(o){
   var steps=(o.log&&o.log.length)?o.log:[{s:'created',t:o.ts||0}];
-  var LG={created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قبِل المدير الطلب وأدخله المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت عمولة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok'],told:['فُتحت رسالة تبليغ الزبون','info'],setdrv:['سُجّل المندوب الذي سلّمه: ','info'],pickup:['استلمه الزبون من المكتب','ok']};
+  var LG={created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قُبل الطلب وأُدخل المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت عمولة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok'],told:['فُتحت رسالة تبليغ الزبون','info'],setdrv:['سُجّل المندوب الذي سلّمه: ','info'],pickup:['استلمه الزبون من المكتب','ok']};
   return '<ul class="tl">'+steps.map(function(e){var g=Object.prototype.hasOwnProperty.call(LG,e.s)?LG[e.s]:[esc(e.s),''];/* the log comes from stores and drivers too: an unknown step is plain text, never HTML */
-    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'||e.s=='setdrv'?esc(una(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?(e.pk?' (استلمه الزبون من المكتب)':' (من الإدارة)'):'')+(e.s=='status'?esc(ST[e.to]||''):'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'');
+    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'||e.s=='setdrv'?esc(una(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?(e.pk?' (استلمه الزبون من المكتب)':' (من الإدارة)'):'')+(e.s=='status'?esc(ST[e.to]||''):'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'')+
+      (ofc()&&e.by&&e.by!='admin'&&e.by!=o.store&&e.by!=o.driver?' <span class="by">بواسطة '+esc(un(e.by)=='—'?e.by:un(e.by))+'</span>':'');
     return '<li class="'+g[1]+'"><b>'+txt+'</b><span>'+(e.t?fmtT(e.t):esc(o.date||''))+'</span></li>'}).join('')+'</ul>';}
 function showOrder(id){
   var o=findO(id);if(!o)return;
-  var adm=U.role=='admin',own=o.store==U.u,drivers=S.users.filter(function(u){return u.role=='driver'}),isR=isRet(o),open=isOpenRet(o),done=o.status=='delivered'||o.status=='returned';
+  var adm=U.role=='admin',of=ofc(),stf=U.role=='staff',own=o.store==U.u,drivers=S.users.filter(function(u){return u.role=='driver'}),isR=isRet(o),open=isOpenRet(o),done=o.status=='delivered'||o.status=='returned';
   var tl=tlHtml(o);
   var rows;
   if(isR){rows=[['الرسوم','لا رسوم ولا عمولة على الراجع']]}
   else{rows=[['التحصيل من الزبون',o.cod>0?fm(o.cod):'بدون تحصيل'],['رسوم التوصيل',fm(o.fee)]];if(+o.extra>0)rows.push(['منها زيادة بسبب الحجم',fm(o.extra)]);
-    if(adm)rows.push(['عمولة المكتب',hasC(o)?fm(o.comm):'عمولة غير محددة'],['حصة المندوب',hasC(o)?fm(o.drv):'عمولة غير محددة']);else rows.push(['الصافي للمتجر عند التسليم',fm(o.cod-o.fee)]);
-    if(o.status=='delivered'){if(adm)rows.push(o.pk?['الاستلام','من المكتب، بدون مندوب']:['تسوية المندوب',o.dp?fmtT(o.dp):'لم تتم بعد']);rows.push(['تسوية المتجر',o.sp?fmtT(o.sp):'لم تتم بعد'])}}
+    if(adm)rows.push(['عمولة المكتب',hasC(o)?fm(o.comm):'عمولة غير محددة'],['حصة المندوب',hasC(o)?fm(o.drv):'عمولة غير محددة']);else if(!stf)rows.push(['الصافي للمتجر عند التسليم',fm(o.cod-o.fee)]);
+    if(o.status=='delivered'&&!stf){if(adm)rows.push(o.pk?['الاستلام','من المكتب، بدون مندوب']:['تسوية المندوب',o.dp?fmtT(o.dp):'لم تتم بعد']);rows.push(['تسوية المتجر',o.sp?fmtT(o.sp):'لم تتم بعد'])}}
   if(isCancel(o))rows=[['المبالغ','الطلب ملغى، لا يدخل في أي حساب']];
   var exForm=(adm&&!isR&&!isCancel(o)&&!settled(o)&&['request','pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="exx">زيادة على التوصيل بسبب الحجم (د.ل)</label><div class="zc-f"><input id="exx" type="number" min="0" step="0.5" inputmode="decimal" dir="ltr" placeholder="0" value="'+(+o.extra>0?o.extra:'')+'"><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setExtra(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">تُضاف على سعر المنطقة ويدفعها المتجر مع رسوم التوصيل، وتذهب الزيادة لعمولة المكتب.</p></div>':'';
   var cmForm=(adm&&o.dp&&o.status=='delivered')?'<p class="mu cmlock">عمولة المكتب مقفلة لأن الطلب مسوّى مع المندوب. لتغييرها، تراجع عن التسوية من المالية.</p>':(adm&&!isR&&!o.pk&&['pending','out','delivered'].indexOf(o.status)>=0)?'<div class="f"><label for="cmx">عمولة المكتب من رسوم التوصيل (د.ل)</label><div class="zc-f"><input id="cmx" type="number" min="0" max="'+o.fee+'" step="0.5" inputmode="decimal" dir="ltr" value="'+(hasC(o)?o.comm:'')+'" data-focus><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="setComm(this.dataset.id)">حفظ</button></div><p class="mu" style="margin-top:6px">المندوب يأخذ الباقي من رسوم التوصيل. قبل تحديدها لا يُحسب الطلب في حساب المندوب.</p></div>':'';
   var act='',b1='<button type="button" class="btn pri big block" data-id="'+esc(o.id)+'" onclick="';
-  if(adm&&o.status=='request')act=b1+'accept(this.dataset.id)">'+ic('check',18)+'قبول الطلب وإدخاله المخزن</button>';
+  if(of&&o.status=='request')act=b1+'accept(this.dataset.id)">'+ic('check',18)+'قبول الطلب وإدخاله المخزن</button>';
   else if(adm&&o.status=='out')act='<div class="row"><button type="button" class="btn ok" data-id="'+esc(o.id)+'" onclick="setSt(this.dataset.id,\'delivered\')">'+ic('check',18)+'تم التسليم</button><button type="button" class="btn bad" data-id="'+esc(o.id)+'" onclick="failSheet(this.dataset.id)">'+ic('x',18)+'فشل التسليم</button></div>';
-  else if(adm&&o.status=='failed')act='<div class="row"><button type="button" class="btn pri" data-id="'+esc(o.id)+'" onclick="atOffice(this.dataset.id)">'+ic('check',18)+'استلام الراجع من المندوب</button><button type="button" class="btn" data-id="'+esc(o.id)+'" onclick="toStore(this.dataset.id)">'+ic('store',18)+'سُلّم للمتجر مباشرة</button></div>';
-  else if(adm&&needsBack(o))act=b1+'toStore(this.dataset.id)">'+ic('store',18)+'تسليم الطرد الملغى للمتجر</button>';
+  else if(of&&o.status=='failed')act='<div class="row"><button type="button" class="btn pri" data-id="'+esc(o.id)+'" onclick="atOffice(this.dataset.id)">'+ic('check',18)+'استلام الراجع من المندوب</button><button type="button" class="btn" data-id="'+esc(o.id)+'" onclick="toStore(this.dataset.id)">'+ic('store',18)+'سُلّم للمتجر مباشرة</button></div>';
+  else if(of&&needsBack(o))act=b1+'toStore(this.dataset.id)">'+ic('store',18)+'تسليم الطرد الملغى للمتجر</button>';
   else if(!adm&&own&&needsBack(o))act=b1+'toStore(this.dataset.id)">'+ic('check',18)+'تأكيد استلام الطرد الملغى</button>';
-  else if(adm&&o.status=='atoffice')act=b1+'toStore(this.dataset.id)">'+ic('check',18)+'تسليم الراجع للمتجر</button>';
+  else if(of&&o.status=='atoffice')act=b1+'toStore(this.dataset.id)">'+ic('check',18)+'تسليم الراجع للمتجر</button>';
   else if(!adm&&own&&o.status=='atoffice')act=b1+'toStore(this.dataset.id)">'+ic('check',18)+'تأكيد استلام الراجع</button>';
   if(adm&&canPick(o))act+='<button type="button" class="btn block pkb" style="margin-top:10px" data-id="'+esc(o.id)+'" onclick="pickUp(this.dataset.id)">'+ic('store',18)+'استلمه الزبون من المكتب</button>';
   return openSheet(
@@ -1435,13 +1444,13 @@ function showOrder(id){
     '<div class="dl ctc"><div><span>المتجر: '+esc(un(o.store))+'</span><b>'+telA(uph(o.store))+'</b></div>'+(o.driver&&!open?'<div><span>المندوب: '+esc(un(o.driver))+'</span><b>'+telA(uph(o.driver))+'</b></div>':'')+'</div>'+
     '<div class="acts"><a class="btn" href="tel:'+esc(dg(o.phone))+'">'+ic('phone',18)+'اتصال</a><a class="btn" target="_blank" rel="noopener" href="'+esc(wa(o))+'">'+ic('chat',18)+'واتساب</a><a class="btn" target="_blank" rel="noopener" href="'+esc(mapUrl(o))+'">'+ic('pin',18)+'الخريطة</a></div>'+
     (isR&&o.reason?'<div class="why">سبب الإرجاع: '+esc(o.reason)+'</div>':'')+act+(canPrint(o)?'<button type="button" class="btn block" style="margin-top:10px" data-id="'+esc(o.id)+'" onclick="printLabel(this.dataset.id)">'+ic('print',18)+'طباعة البوليصة</button>':'')+
-    (adm&&!done&&!isCancel(o)&&o.status!='request'?'<div class="f"><label for="sa">'+(isR?'إعادة الإرسال إلى':'المندوب')+'</label><select id="sa" data-id="'+esc(o.id)+'" onchange="assign(this.dataset.id,this.value)"><option value="">'+(isR?'اختر مندوباً':'بدون مندوب')+'</option>'+
+    (of&&!done&&!isCancel(o)&&o.status!='request'?'<div class="f"><label for="sa">'+(isR?'إعادة الإرسال إلى':'المندوب')+'</label><select id="sa" data-id="'+esc(o.id)+'" onchange="assign(this.dataset.id,this.value)"><option value="">'+(isR?'اختر مندوباً':'بدون مندوب')+'</option>'+
       drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!open&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+(d.ph?'':' (بدون رقم)')+'</option>'}).join('')+'</select></div>':'')+
     (adm&&noDrv(o)&&!o.dp?'<div class="f"><label for="sdv">من سلّم هذا الطلب؟</label><select id="sdv" class="needs" data-id="'+esc(o.id)+'" onchange="setDrv(this.dataset.id,this.value)"><option value="">اختر</option><option value="@office">استلمه الزبون من المكتب</option>'+drivers.map(function(d){return '<option value="'+esc(d.u)+'">'+esc(d.name)+'</option>'}).join('')+'</select></div>':'')+
     (adm&&!isCancel(o)&&!settled(o)&&o.status!='request'?statusSel(o):'')+
     '<div><div class="sub">المبالغ</div><div class="dl">'+rows.map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'+exForm+cmForm+'</div>'+
     '<div><div class="sub" style="margin-bottom:10px">مسار الطلب</div>'+tl+'</div>'+
-    (o.pod?'<details class="acc" data-id="'+esc(o.id)+'" ontoggle="podLoad(this,this.dataset.id)"><summary>'+ic('camera',16)+' صورة التسليم · '+fmtT(o.pod)+'</summary><div class="accb podv"><p class="mu">جارٍ التحميل…</p></div></details>':'')+
+    (o.pod&&!stf?'<details class="acc" data-id="'+esc(o.id)+'" ontoggle="podLoad(this,this.dataset.id)"><summary>'+ic('camera',16)+' صورة التسليم · '+fmtT(o.pod)+'</summary><div class="accb podv"><p class="mu">جارٍ التحميل…</p></div></details>':'')+
     '<details class="acc"><summary>باركود الطلب</summary><div class="accb bcbox">'+bcSvg(o.id)+'<b dir="ltr">'+esc(o.id)+'</b></div></details>'+
     '<details class="acc"><summary>رسالة جاهزة للزبون</summary><div class="accb"><textarea id="msg" rows="3" readonly>'+esc(msgFor(o))+'</textarea><button type="button" class="btn block" onclick="copyTxt(document.getElementById(\'msg\').value,\'تم نسخ الرسالة\')">'+ic('copy',18)+'نسخ الرسالة</button></div></details>'+
     (adm&&canCancel(o)?'<button type="button" class="btn bad block" style="margin-bottom:10px" data-id="'+esc(o.id)+'" onclick="cancelSheet(this.dataset.id)">'+ic('x',18)+'إلغاء الطلب</button>':'')+
@@ -1475,10 +1484,10 @@ function perfHtml(){if(!PF){var n=new Date();PF=ymdv(new Date(n.getFullYear(),n.
 function setPerf(){PF=document.getElementById('rff').value;PT=document.getElementById('rft').value;var el=document.getElementById('perf');if(el)el.innerHTML=perfHtml()}
 function sec(t,b){return '<section class="card"><h2 class="ct">'+t+'</h2>'+b+'</section>'}
 function tbl(head,rows,foot){return '<div class="tb"><table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>'+(foot?'<tfoot>'+foot+'</tfoot>':'')+'</table></div>'}
-function chips(base){var adm=U.role=='admin';if(adm)base=base.filter(function(o){return !archived(o)});
+function chips(base){var adm=ofc();if(adm)base=base.filter(function(o){return !archived(o)});
   return '<div class="chips">'+(adm?[''].concat(F=='request'||base.some(function(o){return o.status=='request'})?['request']:[],F=='late'||base.some(isLate)?['late']:[],['ret','pending','out']):['','request','pending','out','delivered','ret','cancelled']).map(function(k){
     var n=k=='ret'?base.filter(backWait).length:k=='late'?base.filter(isLate).length:k?base.filter(function(o){return o.status==k}).length:base.length;
-    return '<button type="button" class="chp'+(F==k?' on':'')+((((k=='request'||k=='pending')&&U.role=='admin')||k=='ret'||k=='late')&&n?' hot':'')+(k=='late'?' lt':'')+'" data-k="'+k+'" onclick="setF(this.dataset.k)">'+(k=='ret'?'الرواجع':k=='late'?'متأخرة':k?ST[k]:'الكل')+' <b>'+n+'</b></button>'}).join('')+'</div>'}
+    return '<button type="button" class="chp'+(F==k?' on':'')+((((k=='request'||k=='pending')&&adm)||k=='ret'||k=='late')&&n?' hot':'')+(k=='late'?' lt':'')+'" data-k="'+k+'" onclick="setF(this.dataset.k)">'+(k=='ret'?'الرواجع':k=='late'?'متأخرة':k?ST[k]:'الكل')+' <b>'+n+'</b></button>'}).join('')+'</div>'}
 function search(){return '<div class="search">'+ic('search',18)+'<input id="q" type="search" placeholder="كود، اسم، هاتف…" value="'+esc(Q)+'" oninput="Q=this.value;LIM=100;refList()" aria-label="بحث في الطلبات"></div>'}
 
 /* ---- order cards ---- */
@@ -1488,7 +1497,7 @@ function oc(o,m){
     var sel=(fin||o.status=='request')?'':'<select class="'+(o.status=='pending'?'needs':'')+'" aria-label="تعيين مندوب للطلب '+esc(o.id)+'"'+bid+' onchange="assign(this.dataset.id,this.value)"><option value="">'+(isOpenRet(o)?'إعادة الإرسال إلى…':'تعيين مندوب')+'</option>'+
       drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!isOpenRet(o)&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>';
     var act=o.status=='request'?'<button type="button" class="btn sm pri"'+bid+' onclick="accept(this.dataset.id)">'+ic('check',16)+'قبول الطلب</button>':
-            o.status=='out'?'<button type="button" class="btn sm ok"'+bid+' onclick="setSt(this.dataset.id,\'delivered\')">'+ic('check',16)+'تم التسليم</button><button type="button" class="btn sm bad"'+bid+' onclick="failSheet(this.dataset.id)">'+ic('x',15)+'فشل</button>':
+            o.status=='out'?(U.role=='staff'?'':'<button type="button" class="btn sm ok"'+bid+' onclick="setSt(this.dataset.id,\'delivered\')">'+ic('check',16)+'تم التسليم</button><button type="button" class="btn sm bad"'+bid+' onclick="failSheet(this.dataset.id)">'+ic('x',15)+'فشل</button>'):
             o.status=='failed'?'<button type="button" class="btn sm pri"'+bid+' onclick="atOffice(this.dataset.id)">'+ic('check',16)+'استلمت الراجع</button><button type="button" class="btn sm"'+bid+' onclick="toStore(this.dataset.id)">'+ic('store',15)+'سُلّم للمتجر</button>':
             o.status=='atoffice'?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('check',16)+'سُلّم للمتجر</button>':'';
     var tail=o.status=='cancelled'?(needsBack(o)?'<button type="button" class="btn sm pri"'+bid+' onclick="toStore(this.dataset.id)">'+ic('store',16)+'سُلّم للمتجر</button>':'<span class="mu st">'+ic('x',15)+(o.back?'ملغى، وسُلّم للمتجر':'ملغى')+'</span>'):o.status=='delivered'?'<span class="mu st">'+ic('check',15)+(o.pk?'استلمه الزبون من المكتب':'سلّمه '+esc(un(o.driver)))+'</span>':
@@ -1506,15 +1515,15 @@ function oc(o,m){
   '<div class="addr mu"><b>'+esc(znm(o))+'</b>'+(adr(o)?'، '+esc(adr(o)):'')+'</div>'+
   (isRet(o)&&o.reason?'<div class="why">سبب الإرجاع: '+esc(o.reason)+'</div>':'')+(m=='admin'&&isLate(o)?'<div class="why late">مع المندوب منذ '+daysT(withDays(o))+'</div>':'')+
   '<div class="mini"><span>التحصيل <b>'+(o.cod>0?fm(o.cod):'بدون')+'</b></span><span>التوصيل <b>'+fm(o.fee)+'</b></span></div>'+foot+'</article>'}
-function visList(){var base=U.role=='admin'?S.orders:S.orders.filter(function(o){return o.store==U.u}),list=base.filter(match);
-  if((U.role=='admin'&&!F&&T!='arch')||F=='ret')list=list.slice().sort(function(a,b){return RK[a.status]-RK[b.status]});
+function visList(){var base=ofc()?S.orders:S.orders.filter(function(o){return o.store==U.u}),list=base.filter(match);
+  if((ofc()&&!F&&T!='arch')||F=='ret')list=list.slice().sort(function(a,b){return RK[a.status]-RK[b.status]});
   if(F=='late')list=list.slice().sort(function(a,b){return asgT(a)-asgT(b)});return list}
 function listHtml(){var list=visList();
   if(!list.length&&T=='arch')return empty('archive',Q?'لا توجد طلبات مطابقة':'لا توجد طلبات هنا بعد',Q?'غيّر البحث لعرض نتائج أخرى.':'تظهر هنا الطلبات المنتهية هذا الشهر.');
-  if(!list.length){var any=Q||F;return empty('box',any?'لا توجد طلبات مطابقة':'لا توجد طلبات بعد',any?'غيّر البحث أو الحالة لعرض نتائج أخرى.':(U.role=='admin'?'تظهر هنا الطلبات عندما تنشئها المتاجر.':'أنشئ أول طلب من تبويب «طلب جديد».'))}
+  if(!list.length){var any=Q||F;return empty('box',any?'لا توجد طلبات مطابقة':'لا توجد طلبات بعد',any?'غيّر البحث أو الحالة لعرض نتائج أخرى.':(ofc()?'تظهر هنا الطلبات عندما تنشئها المتاجر.':'أنشئ أول طلب من تبويب «طلب جديد».'))}
   /* long lists draw 100 cards at a time, so a phone stays quick with thousands of orders */
   var more=list.length-LIM;
-  return '<div class="ol">'+list.slice(0,LIM).map(function(o){return oc(o,U.role=='admin'?'admin':'store')}).join('')+'</div>'+
+  return '<div class="ol">'+list.slice(0,LIM).map(function(o){return oc(o,ofc()?'admin':'store')}).join('')+'</div>'+
     (more>0?'<button type="button" class="btn block more" onclick="LIM+=100;refList()">عرض المزيد · باقي '+more+'</button>':'')}
 
 /* ---- finance ---- */
@@ -1525,7 +1534,7 @@ function unsetSec(){var l=S.orders.filter(function(o){return o.status=='delivere
   return sec('طلبات بدون عمولة محددة ('+l.length+')','<p class="mu" style="margin-bottom:10px">حدّد عمولة المكتب لكل طلب من تفاصيله. الطلب بدون عمولة لا يُحسب في حساب المندوب.</p>'+
   l.map(function(o){return '<div class="urow"><span class="code">'+esc(o.id)+'</span><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu">'+esc(un(o.driver))+'</span></div><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="showOrder(this.dataset.id)">تحديد</button></div>'}).join(''))}
 function dueSec(){var rows=[];
-  S.users.forEach(function(a){if(a.role=='admin')return;var dv=a.role=='driver',l=S.orders.filter(function(o){return dv?(o.driver==a.u&&dDue(o)):(o.store==a.u&&sDue(o))}),nc=dv?noComm(a.u):[];if(!l.length&&!nc.length)return;
+  S.users.forEach(function(a){if(a.role!='store'&&a.role!='driver')return;var dv=a.role=='driver',l=S.orders.filter(function(o){return dv?(o.driver==a.u&&dDue(o)):(o.store==a.u&&sDue(o))}),nc=dv?noComm(a.u):[];if(!l.length&&!nc.length)return;
     var net=r2(dv?dNet(l):sNet(l)),rec=dv==(net>=0);
     rows.push('<div class="urow"><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' · الطلبات: '+l.length+' · '+(rec?'يسلّم للمكتب':'يستلم من المكتب')+'</span>'+(dv?'':'<button type="button" class="lnk nsl" data-u="'+esc(a.u)+'" onclick="goNs(this.dataset.u)">عرض الطلبات</button>')+(nc.length?'<span class="ncash">بحوزته أيضاً '+fm(sum(nc,'cod'))+' من '+nc.length+' طلب بدون عمولة</span>':'')+'</div><b class="amt">'+fm(Math.abs(net))+'</b>'+(l.length?'<button type="button" class="btn sm pri" data-r="'+a.role+'" data-u="'+esc(a.u)+'" onclick="settle(this.dataset.r,this.dataset.u)">تسوية</button>':'')+'</div>')});
   return sec('حسابات بانتظار التسوية',rows.length?rows.join(''):'<p class="mu">كل الحسابات مسوّاة، لا توجد مبالغ معلّقة.</p>')}
@@ -1586,11 +1595,12 @@ function vAdmin(){
     sec('تصدير الكشف','<p class="mu" style="margin-bottom:12px">ملف Excel بكل طلبات الشهر الحالي: الحالات والمبالغ والتسويات والأسباب.</p><button type="button" class="btn" onclick="exportCsv()">'+ic('archive',18)+'تنزيل الكشف (CSV)</button>')+sec('إغلاق الشهر','<p class="mu" style="margin-bottom:12px">يُغلق الشهر تلقائياً في آخر يوم منه بعد الساعة 11 مساءً، وتنتقل الطلبات المنتهية والمسوّاة إلى الأرشيف. الطلب الذي لم يُسوَّ حسابه يبقى مفتوحاً للشهر التالي. يمكنك الإغلاق يدوياً في أي وقت.</p><button type="button" class="btn" onclick="manualClose()">'+ic('archive',18)+'إغلاق الشهر الآن</button>')}
   if(T=='users'){
     if(!PF)perfHtml();
-    return pg('المستخدمون','المتاجر والمندوبون الذين يمكنهم الدخول')+
-    sec('الحسابات',S.users.map(function(a){return '<div class="urow"><span class="av2">'+esc(a.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' <span class="ltr">@'+esc(a.u)+'</span></span>'+(a.role=='admin'?'':a.ph?'<span class="mu ltr">'+esc(a.ph)+'</span>':'<span class="noph">بدون رقم هاتف</span>')+'</div><button type="button" class="btn icon sm ghost" aria-label="تعديل بيانات '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="renameSheet(this.dataset.id)">'+ic('edit',18)+'</button>'+
+    return pg('المستخدمون','المتاجر والمندوبون والموظفون الذين يمكنهم الدخول')+
+    sec('الحسابات',S.users.map(function(a){return '<div class="urow"><span class="av2">'+esc(a.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' <span class="ltr">@'+esc(a.u)+'</span></span>'+(a.role=='admin'?'':a.ph?'<span class="mu ltr">'+esc(a.ph)+'</span>':a.role=='staff'?'':'<span class="noph">بدون رقم هاتف</span>')+'</div><button type="button" class="btn icon sm ghost" aria-label="تعديل بيانات '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="renameSheet(this.dataset.id)">'+ic('edit',18)+'</button>'+
       (a.role=='admin'?'':'<button type="button" class="btn icon sm ghost" aria-label="تغيير كلمة مرور '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="showPw(this.dataset.id)">'+ic('key',18)+'</button><button type="button" class="btn icon sm bad udel" aria-label="حذف '+esc(a.name)+'" data-id="'+esc(a.u)+'" onclick="delUser(this.dataset.id)">'+ic('trash',18)+'</button>')+'</div>'}).join(''))+
-    '<section class="card"><h2 class="ct">إضافة حساب</h2><div class="g2"><div class="f"><label for="un">الاسم</label><input id="un"></div><div class="f"><label for="ur">الدور</label><select id="ur"><option value="store">متجر</option><option value="driver">مندوب</option></select></div>'+
-    '<div class="f"><label for="uu">اسم المستخدم</label><input id="uu" dir="ltr" autocomplete="off" autocapitalize="none"></div><div class="f"><label for="up">كلمة المرور</label><input id="up" dir="ltr" autocomplete="off"></div><div class="f"><label for="uf">رقم الهاتف (إجباري، يظهر للزبون)</label><input id="uf" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="09xxxxxxxx"></div></div>'+
+    '<section class="card"><h2 class="ct">إضافة حساب</h2><div class="g2"><div class="f"><label for="un">الاسم</label><input id="un"></div><div class="f"><label for="ur">الدور</label><select id="ur" onchange="urSet()"><option value="store">متجر</option><option value="driver">مندوب</option><option value="staff">موظف مخزن</option></select></div>'+
+    '<div class="f"><label for="uu">اسم المستخدم</label><input id="uu" dir="ltr" autocomplete="off" autocapitalize="none"></div><div class="f"><label for="up">كلمة المرور</label><input id="up" dir="ltr" autocomplete="off"></div><div class="f"><label for="uf" id="ufl">رقم الهاتف (إجباري، يظهر للزبون)</label><input id="uf" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="09xxxxxxxx"></div></div>'+
+    '<p class="note" id="urn" style="margin-top:12px" hidden>موظف المخزن يقبل طلبات الشحن ويضيف طلبات، ويعيّن المندوبين، ويستلم الرواجع ويسلّمها، ويمسح الباركود ويطبع. لا يرى المالية ولا الأسعار ولا المستخدمين، ولا يستطيع تسجيل التسليم أو الإلغاء أو الحذف. كل ما يفعله يُسجَّل باسمه.</p>'+
     '<button type="button" class="btn pri block" style="margin-top:14px" onclick="addUser()">'+ic('plus',18)+'إضافة</button></section>'+
     sec(ic('wallet',18)+' إعدادات التسليم','<div class="f"><label for="cmax">حد التحصيل مع المندوب (د.ل)</label><input id="cmax" type="number" min="0" inputmode="decimal" placeholder="فارغ = بدون حد" value="'+(+S.cashMax||'')+'"></div>'+
       '<p class="mu" style="margin:8px 0 10px">عندما يبلغ المحصّل غير المسوّى مع المندوب هذا الحد، يظهر لك تنبيه في الطلبات، ويطلب التطبيق تأكيدك قبل تعيين طلب جديد له، ويُنبَّه المندوب أيضاً.</p>'+
@@ -1705,7 +1715,8 @@ function vDriver(){
   (l.length?l.map(tk).join(''):'<section class="card">'+empty('nav','لا توجد مهام الآن','تظهر هنا الطلبات التي يعيّنها لك المدير.')+'</section>')+heldHtml()}
 
 function headH(){return '<header class="top"><div class="in"><div class="brand">'+logo(60)+'<span>عين الفرس</span></div><button type="button" class="me" aria-label="حسابي" onclick="showAccount()"><span class="me-t"><b>'+esc(U.name)+'</b><span>'+RL[U.role]+'</span></span><span class="av">'+esc(U.name.trim().charAt(0))+'</span>'+ic('down',16)+'</button></div></header>'}
-function navH(){var need=S.orders.filter(function(o){return o.status=='request'||o.status=='pending'||isOpenRet(o)||needsBack(o)}).length,pk=S.orders.filter(function(o){return o.store==U.u&&(o.status=='atoffice'||needsBack(o))}).length;
+function navH(){if(TABS[U.role].length<2)return '';
+  var need=S.orders.filter(function(o){return o.status=='request'||o.status=='pending'||isOpenRet(o)||needsBack(o)}).length,pk=S.orders.filter(function(o){return o.store==U.u&&(o.status=='atoffice'||needsBack(o))}).length;
   return '<nav class="nav" aria-label="التنقل"><div class="in">'+TABS[U.role].map(function(t){
     return '<button type="button" class="'+(T==t[0]?'on':'')+'" data-t="'+t[0]+'" onclick="tab(this.dataset.t)"'+(T==t[0]?' aria-current="page"':'')+'><span class="ip">'+ic(t[2],22)+(U.role=='admin'&&t[0]=='orders'&&need?'<i class="dot">'+need+'</i>':'')+(U.role=='store'&&t[0]=='mine'&&pk?'<i class="dot">'+pk+'</i>':'')+'</span><span>'+t[1]+'</span></button>'}).join('')+'</div></nav>'}
 function render(){try{autoComms()}catch(e){}
@@ -1714,7 +1725,7 @@ function render(){try{autoComms()}catch(e){}
   var a=document.getElementById('app');
   if(CLOUD&&BOOT){a.innerHTML=vBoot();return}
   if(!U){a.innerHTML=vLogin();return}
-  var body=U.role=='admin'?vAdmin():U.role=='store'?vStore():vDriver();
+  var body=ofc()?vAdmin():U.role=='store'?vStore():vDriver();
   a.innerHTML=headH()+navH()+'<main class="in'+(ENTER?' enter':'')+'">'+phCard()+notiBanner()+doneNote()+body+'</main>';ENTER=0;
   try{notifyCheck()}catch(e){}
   if(T=='zones'&&ZQ)zFilter();else if(T!='zones')ZQ='';
@@ -1778,9 +1789,9 @@ function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collectio
   /* stores and drivers also see their finished orders of the month */
   var qd=r=='store'?C('orders').where('store','==',me).where('ar','==','d'):r=='driver'?C('orders').where('driver','==',me).where('ar','==','d'):null;
   var on=function(k,ref,fn){UN.push(ref.onSnapshot(function(sn){if(!U)return;fn(sn);if(!RD[k]){RD[k]=1;ready()}else sync()},function(e){if(!U)return;if(!RD[k]){RD[k]=1;ready()}if(e&&e.code=='permission-denied')verify();else toast(fbErr(e))}))};
-  if(r!='admin')on('u',DB.doc('users/'+me),function(sn){var x=sn.exists?sn.data():null,fu=FA.currentUser;if(!x||!fu||x.uid!=fu.uid){kick();return}
+  if(!ofc())on('u',DB.doc('users/'+me),function(sn){var x=sn.exists?sn.data():null,fu=FA.currentUser;if(!x||!fu||x.uid!=fu.uid){kick();return}
     U={u:me,name:x.name,role:x.role,uid:x.uid,ph:x.ph||''};S.users=[U];if(!(sn.metadata&&sn.metadata.fromCache))RESTORED=0});
-  else on('u',C('users'),function(sn){var rk={admin:0,store:1,driver:2},l=sn.docs.map(function(d){var x=d.data();return{u:d.id,name:x.name,role:x.role,uid:x.uid,ph:x.ph||''}});
+  else on('u',C('users'),function(sn){var rk={admin:0,staff:1,store:2,driver:3},l=sn.docs.map(function(d){var x=d.data();return{u:d.id,name:x.name,role:x.role,uid:x.uid,ph:x.ph||''}});
     l.sort(function(a,b){return rk[a.role]-rk[b.role]||String(a.name).localeCompare(String(b.name),'ar')});
     S.users=l;var m=usr(U.u),fu=FA.currentUser;if(!m||!fu||m.uid!=fu.uid){kick();return}U=m;if(!(sn.metadata&&sn.metadata.fromCache))RESTORED=0});
   on('c',DB.doc('meta/config'),function(sn){if(!sn.exists){if(U.role=='admin'){SHD.ok=1;SHD.cfg=''}return}var d=sn.data();S.zones=d.zones||[];S.period=d.period||ym(new Date());S.closedFor=d.closedFor||'';S.bk=d.bk||0;S.bka=d.bka||0;S.live=d.live||0;S.cashMax=+d.cashMax||0;S.podReq=!!d.podReq;S.zv=d.zv||0;SHD.cfg=JSON.stringify(cfgData());SHD.ok=1;if(U.role=='admin'&&S.zv<ZV){zonesUpgrade();save()}});
@@ -1789,7 +1800,7 @@ function attach(){detach();var r=U.role,me=U.u,C=function(n){return DB.collectio
   if(qd)on('d',qd,function(sn){OL.d=sn.docs.map(function(d){return d.data()});OL.dt=Date.now();setOrders();if(!BOOT)try{notifyCheck()}catch(e){}});
   on('s',r=='admin'?C('setl').orderBy('t','desc').limit(60):C('setl').where('u','==',me),function(sn){S.setl=sn.docs.map(function(d){return d.data()}).sort(function(a,b){return (b.t||0)-(a.t||0)});SHD.st={};S.setl.forEach(function(x){SHD.st[x.k]=1})});
   if(r=='admin')on('a',C('archive').orderBy('t','desc').limit(36),function(sn){S.archive=sn.docs.map(function(d){return d.data()});SHD.ar={};S.archive.forEach(function(x){SHD.ar[x.k]=1})})}
-function ready(){if(BOOT!='load'||!U)return;var need=['u','c','n','o','s'].concat(U.role=='admin'?['a']:['d']);
+function ready(){if(BOOT!='load'||!U)return;var need=['u','c','n','o','s'].concat(U.role=='admin'?['a']:U.role=='staff'?[]:['d']);
   if(!need.every(function(k){return RD[k]}))return;BOOT='';if(U.role=='admin'&&SHD.ok){autoClose();setTimeout(autoBackup,3000)}ENTER=1;render();window.scrollTo(0,0)}
 /* re-render on remote changes only when it cannot disturb the user: no open sheet, no focused field, no half-filled form */
 function calm(){var ae=document.activeElement;if(SH||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))return false;if(LIVE[T])return true;
@@ -1800,7 +1811,7 @@ function kick(){var fu=FA.currentUser;LERR=RESTORED?'انتهت جلستك ال�
 function verify(){if(!U||VF)return;VF=1;var fu=FA.currentUser;
   DB.doc('users/'+U.u).get().then(function(d){VF=0;if(!d.exists||!fu||d.data().uid!=fu.uid)kick();else toast('تعذّر تحميل بعض البيانات، لا تملك صلاحيتها')},function(e){VF=0;if(e&&e.code=='permission-denied')kick();else toast(fbErr(e))})}
 function cloudSave(){if(!U||!DB)return;stampAll();var w=PEND,FV=firebase.firestore.FieldValue;PEND=[];
-  S.orders.forEach(function(o){var js=JSON.stringify(o),old=SHD.o[o.id];if(old===js)return;
+  S.orders.forEach(function(o){var js=JSON.stringify(o),old=SHD.o[o.id];if(old===js)return;if(U.role=='staff'&&stamp(o))js=JSON.stringify(o);
     if(old===undefined)w.push({t:'set',p:'orders/'+o.id,d:JSON.parse(js)});
     else{var a=JSON.parse(old),b=JSON.parse(js),pt={},n=0;
       Object.keys(b).forEach(function(k){if(JSON.stringify(a[k])!==JSON.stringify(b[k])){pt[k]=b[k];n++}});

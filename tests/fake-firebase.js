@@ -19,12 +19,13 @@
   function profile(u) { return DBS['users/' + me(u.email)]; }
   function ok() { var u = cur(); if (!u) return false; var p = profile(u); return !!p && p.uid === u.uid; }
   function isAdmin() { return ok() && profile(cur()).role === 'admin'; }
+  function isStaff() { return ok() && profile(cur()).role === 'staff'; }
   function firstAdmin(path, data) {
     var u = cur(); if (!u || prefix(u.email) !== 'admin.1') return false;
     return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
   }
   function canRead(p) { p = String(p || ''); if (p.indexOf('backups') === 0) return isAdmin();
-    if (p.split('/')[0] === 'users') return isAdmin() || (ok() && p === 'users/' + me(cur().email));
+    if (p.split('/')[0] === 'users') return isAdmin() || isStaff() || (ok() && p === 'users/' + me(cur().email));
     var mp = /^pod\/(.+)$/.exec(p); if (mp) { if (isAdmin()) return true; var pr = ok() && profile(cur()), o = DBS['orders/' + mp[1]]; return !!(pr && o && ((pr.role === 'store' && o.store === me(cur().email)) || (pr.role === 'driver' && o.driver === me(cur().email)))); }
     return ok(); }
   function canWrite(path, data, kind) {
@@ -38,6 +39,22 @@
       var u = me(cur().email), mo = /^orders\/(.+)$/.exec(path), mp = /^pod\/(.+)$/.exec(path);
       if (mo && kind === 'update') { var od = DBS[path]; return !!od && od.driver === u && od.status === 'out' && Object.keys(data).every(function (k) { return ['status', 'reason', 'log', 'pod'].indexOf(k) >= 0; }); }
       if (mp) { var oo = DBS['orders/' + mp[1]]; return !!oo && oo.driver === u && oo.status === 'out' && data && data.id === mp[1] && typeof data.img === 'string'; }
+    }
+    // the warehouse employee: mirror of staffStepOk / staffNewOk
+    if (pr && pr.role === 'staff') {
+      var su = me(cur().email), so = /^orders\/(.+)$/.exec(path), od0 = DBS[path];
+      if (path === 'meta/counter') return kind === 'update' && data.next === DBS[path].next + 1 && Object.keys(data).length === 1;
+      if (!so) return false;
+      if (kind === 'set') return !od0 && data.id === so[1] && data.status === 'pending' && data.driver === '' && data.ar === '' && data.comm === null && data.drv === null
+        && data.fee === DBS['meta/config'].fees[data.zone] && data.log[0].by === su && (DBS['users/' + data.store] || {}).role === 'store'
+        && Object.keys(data).every(function (k) { return ['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log','snm','sph'].indexOf(k) >= 0; });
+      if (kind !== 'update' || !od0 || od0.ar !== '') return false;
+      if (!Object.keys(data).every(function (k) { return ['status','driver','reason','log','back','snm','sph','dnm','dph'].indexOf(k) >= 0; })) return false;
+      var nx = Object.assign({}, od0, data), a = od0.status, b = nx.status, same = nx.driver === od0.driver && (nx.reason || '') === (od0.reason || '');
+      if (nx.log[nx.log.length - 1].by !== su || (b !== 'cancelled' && 'back' in data)) return false;
+      return (a === 'request' && b === 'pending' && !nx.driver) || (['pending','out','failed','atoffice'].indexOf(a) >= 0 && b === 'pending' && !nx.driver)
+        || (same && ((a === 'out' && b === 'out') || (a === 'failed' && b === 'atoffice') || ((a === 'failed' || a === 'atoffice') && b === 'returned') || (a === 'cancelled' && b === 'cancelled' && typeof nx.back === 'number')))
+        || (['request','pending','out','failed','atoffice'].indexOf(a) >= 0 && b === 'out' && !nx.reason && (DBS['users/' + nx.driver] || {}).role === 'driver');
     }
     if (path === 'logins/admin' && cur() && prefix(cur().email) === 'admin.1') return true;
     if (firstAdmin(path, data)) return true;

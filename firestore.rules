@@ -9,6 +9,7 @@ service cloud.firestore {
     function ok() { return request.auth != null && prof().uid == request.auth.uid; }
     function isAdmin() { return ok() && prof().role == 'admin'; }
     function isStore() { return ok() && prof().role == 'store'; }
+    function isStaff() { return ok() && prof().role == 'staff'; }
     function isDriver() { return ok() && prof().role == 'driver'; }
     // the whole address must match: anyone can sign up on Firebase with an address of another domain, such as admin.1@gmail.com
     function firstAdmin(u) { return request.auth != null && u == 'admin' && request.auth.token.email == 'admin.1@ain-al-faras.firebaseapp.com'; }
@@ -54,6 +55,33 @@ service cloud.firestore {
         || (request.resource.data.zone != resource.data.zone && request.resource.data.get('comm', null) == null && request.resource.data.get('drv', null) == null);
     }
 
+    function was() { return resource.data.status; }
+    function roleOf(u) { return get(/databases/$(database)/documents/users/$(u)).data.role; }
+    // the warehouse employee's steps: accept a request, give a parcel to a driver or take it back, receive a return,
+    // hand a return or a cancelled parcel to its store, note that the customer was told. No money field, no delivery, no cancelling.
+    function staffStepOk() {
+      return logOk() && d().log[d().log.size() - 1].by == me()
+        && changed().hasOnly(['status','driver','reason','log','back','snm','sph','dnm','dph'])
+        && d().get('snm', '') is string && d().get('snm', '').size() <= 200 && d().get('sph', '') is string && d().get('sph', '').size() <= 40
+        && d().get('dnm', '') is string && d().get('dnm', '').size() <= 200 && d().get('dph', '') is string && d().get('dph', '').size() <= 40
+        && (d().status == 'cancelled' || !changed().hasAny(['back']))
+        && ((was() == 'request' && d().status == 'pending' && d().driver == '')
+          || (was() in ['pending','out','failed','atoffice'] && d().status == 'pending' && d().driver == '')
+          || (d().driver == resource.data.driver && d().get('reason', '') == resource.data.get('reason', '')
+              && ((was() == 'out' && d().status == 'out')
+                || (was() == 'failed' && d().status == 'atoffice')
+                || (was() in ['failed','atoffice'] && d().status == 'returned')
+                || (was() == 'cancelled' && d().status == 'cancelled' && d().back is number)))
+          || (was() in ['request','pending','out','failed','atoffice'] && d().status == 'out' && d().get('reason', '') == '' && roleOf(d().driver) == 'driver'));
+    }
+    // an order the employee types in for a store: at the zone's price, without a commission (the admin's app sets it)
+    function staffNewOk(id) {
+      return orderTextOk() && logOk() && d().log[0].by == me() && d().id == id && id.matches('AF-[0-9]+') && d().ts is number
+        && d().status == 'pending' && d().driver == '' && d().ar == '' && d().comm == null && d().drv == null
+        && d().cod is number && d().cod >= 0 && d().fee == zoneFee() && roleOf(d().store) == 'store'
+        && d().keys().hasOnly(['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log','snm','sph']);
+    }
+
     // username -> current sign-in number. Readable before sign-in so the app can build the sign-in email.
     match /logins/{u} {
       allow get: if true;
@@ -63,8 +91,8 @@ service cloud.firestore {
     }
 
     match /users/{u} {
-      // only the admin sees all accounts; a store or driver reads its own (the names and phones it needs are on its orders)
-      allow read: if isAdmin() || (ok() && u == me());
+      // the admin and the warehouse employee see all accounts (names and phones); a store or driver reads its own
+      allow read: if isAdmin() || isStaff() || (ok() && u == me());
       allow create: if (firstAdmin(u) && request.resource.data.role == 'admin' && request.resource.data.uid == request.auth.uid) || isAdmin();
       // the first admin (admin.1) may repair its own profile when it is missing or points at an old sign-in; nobody else
       allow update: if isAdmin() || (firstAdmin(u) && firstSignIn() && request.resource.data.role == 'admin' && request.resource.data.uid == request.auth.uid)
@@ -81,20 +109,24 @@ service cloud.firestore {
     match /meta/counter {
       allow read: if ok();
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isStore() && request.resource.data.next == resource.data.next + 1 && changed().hasOnly(['next']));
+      allow update: if isAdmin() || ((isStore() || isStaff()) && request.resource.data.next == resource.data.next + 1 && changed().hasOnly(['next']));
     }
 
     match /orders/{id} {
       allow read: if isAdmin()
+        // the warehouse employee sees the open orders only, not the finished ones or closed months
+        || (isStaff() && resource.data.ar == '')
         || (isStore() && resource.data.store == me())
         || (isDriver() && resource.data.driver == me());
 
       allow create: if isAdmin()
+        || (isStaff() && staffNewOk(id))
         || (isStore() && storeOrderOk() && request.resource.data.id == id && id.matches('AF-[0-9]+') && request.resource.data.ts is number
             && request.resource.data.comm == null && request.resource.data.drv == null
             && request.resource.data.keys().hasOnly(['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log']));
 
       allow update: if isAdmin()
+        || (isStaff() && resource.data.ar == '' && staffStepOk())
         // store edits its own order before it leaves for delivery
         || (isStore() && resource.data.store == me() && resource.data.status in ['request','pending']
             && request.resource.data.status == resource.data.status && storeFields() && commOk()

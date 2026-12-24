@@ -407,6 +407,51 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await x.ctx.close();
   }
 
+  { // S15: the warehouse employee
+    const O = (i, st, x) => Object.assign({ id: 'AF-' + i, store: 'store1', cust: 'زبون ' + i, phone: '09123400' + (i % 100 + 10), addr: 'طرابلس', map: '', note: '', zone: 'sub', zname: 'ضواحي طرابلس', cod: 80, fee: 25, comm: 5, drv: 20, status: st, driver: /request|pending/.test(st) ? '' : 'driver1', ar: '', ts: now, log: [{ s: 'created', t: now }] }, x);
+    const docs = { 'users/hassan': { name: 'حسن', role: 'staff', uid: 'uH', ph: '' }, 'logins/hassan': { v: 1 }, 'meta/counter': { next: 1100 } };
+    [O(1031, 'request'), O(1032, 'request'), O(1033, 'failed', { reason: 'لا يرد' }), O(1034, 'atoffice'), O(1035, 'cancelled', { prev: 'out' }), O(1036, 'delivered'), O(1037, 'delivered', { ar: 'd' })].forEach(o => docs['orders/' + o.id] = o);
+    const seed = baseSeed({ docs }); seed.accounts.push({ email: 'hassan.1@' + D, uid: 'uH', pw: 'hassan123' });
+    const x = await newPage(browser, seed), p = x.page; await login(p, 'hassan', 'hassan123');
+    const doc = async id => (await F(p)).docs['orders/' + id], last = o => o.log[o.log.length - 1];
+    const yes = async () => { await p.waitForSelector('#ay', { timeout: 3000 }); await p.click('#ay'); await p.waitForTimeout(250); };
+    const txt = await p.locator('#app').innerText();
+    check('S15 the employee lands on the orders, with no other tab', await p.locator('.qa').count() === 1 && await p.locator('nav.nav').count() === 0 && !/المالية|الأسعار|المستخدمون|الأرشيف/.test(txt) && !txt.includes('رقم هاتفك مطلوب'));
+    check('S15b no deliver or fail button on his cards', await p.locator('#ol button:has-text("تم التسليم"), #ol button:has-text("فشل")').count() === 0 && await p.locator('#ol .oc').count() > 3);
+    await p.evaluate(() => accept('AF-1031')); await p.waitForTimeout(200);
+    let o = await doc('AF-1031'); check('S15c accepts a request, signed with his name', o.status === 'pending' && last(o).by === 'hassan' && o.comm === 5, last(o));
+    await p.evaluate(() => assign('AF-1031', 'driver1')); await p.waitForTimeout(200);
+    o = await doc('AF-1031'); check('S15d gives it to a driver, with the names the driver needs', o.status === 'out' && o.driver === 'driver1' && o.dnm === 'أحمد' && o.snm === 'متجر النور', o);
+    await p.evaluate(() => { scanSheet(); scMode('drv'); SC.d = 'driver1'; onScan('AF-1032'); }); await p.waitForTimeout(200);
+    o = await doc('AF-1032'); check('S15e a scan accepts and assigns in one step', o.status === 'out' && o.log.filter(e => e.by === 'hassan').length === 2);
+    await p.evaluate(() => { closeSheet(); atOffice('AF-1033'); }); await yes(); check('S15f receives a return', (await doc('AF-1033')).status === 'atoffice');
+    await p.evaluate(() => toStore('AF-1034')); await yes(); check('S15g hands a return to its store', (await doc('AF-1034')).status === 'returned');
+    await p.evaluate(() => toStore('AF-1035')); await yes(); check('S15h hands back a cancelled parcel', typeof (await doc('AF-1035')).back === 'number');
+    await p.evaluate(() => assign('AF-1031', '')); await p.waitForTimeout(200); check('S15i takes a parcel back from a driver', (await doc('AF-1031')).status === 'pending');
+    await p.evaluate(() => { adminOrderSheet(); const s = (i, v) => { document.getElementById(i).value = v; }; s('ac', 'زبون جديد'); s('ap', '0917776655'); s('aa', 'شارع النصر'); adminAddOrder(); }); await p.waitForTimeout(500);
+    o = await doc('AF-1100'); check('S15j adds an order for a store at the zone price, without a commission', !!o && o.status === 'pending' && o.fee === (await F(p)).docs['meta/config'].fees[o.zone] && o.comm === null && o.log[0].by === 'hassan', o);
+    await p.evaluate(() => showOrder('AF-1032')); const sh = await p.locator('.sheet').innerText();
+    check('S15k the order sheet hides money and admin tools, and names who did what', !/عمولة|حصة المندوب|تسوية|تصحيح الحالة|إلغاء الطلب|حذف الطلب|زيادة على/.test(sh) && sh.includes('بواسطة حسن'), sh.slice(0, 80));
+    await p.evaluate(() => { closeSheet(); printSheet('driver'); }); check('S15l the delivered sheet with its money is not offered', await p.locator('#pty option').count() === 1); await p.evaluate(() => closeSheet());
+    // around the screens: the functions and the database itself refuse
+    const before = JSON.stringify((await F(p)).docs);
+    await p.evaluate(() => { setStatus('AF-1032', 'delivered'); setComm('AF-1032'); setExtra('AF-1032'); cancelSheet('AF-1032'); pickUp('AF-1031'); renameSheet('store1'); });
+    const tr = await p.evaluate(async () => { const no = async f => { try { await f(); return 'WRITTEN'; } catch (e) { return e.code; } }, by = [{ s: 'x', by: 'hassan', t: 1 }], w = (p, d) => no(() => DB.doc(p).update(d));
+      return { deliver: await w('orders/AF-1032', { status: 'delivered', log: by }), cod: await w('orders/AF-1032', { cod: 1, log: by }), comm: await w('orders/AF-1032', { comm: 0, log: by }), cancel: await w('orders/AF-1032', { status: 'cancelled', log: by }), unsigned: await w('orders/AF-1031', { status: 'out', driver: 'driver1', log: [{ s: 'assigned', t: 1 }] }),
+        toStoreAcc: await w('orders/AF-1031', { status: 'out', driver: 'store1', log: by }), delivered: await w('orders/AF-1036', { status: 'out', log: by }), price: await w('meta/config', { live: 0 }), role: await w('users/hassan', { role: 'admin' }), del: await no(() => DB.doc('orders/AF-1031').delete()), setl: await no(() => DB.doc('setl/x').set({ u: 'store1' })), user: await no(() => DB.doc('users/z').set({ role: 'admin' })) }; });
+    check('S15m delivering, money, cancelling, deleting, prices, accounts and unsigned steps are all refused', Object.values(tr).every(v => v === 'permission-denied') && JSON.stringify((await F(p)).docs) === before, tr);
+    check('S15n no page errors', p.errs.length === 0, p.errs);
+    await x.ctx.close();
+    // the admin adds an employee without a phone
+    const ad = await newPage(browser, baseSeed({ docs: { 'orders/AF-1031': O(1031, 'pending', { log: [{ s: 'accepted', t: now, by: 'gone1' }] }) } })); await login(ad.page, 'admin', 'secret123'); await tab(ad.page, 'المستخدمون');
+    await ad.page.selectOption('#ur', 'staff'); const seen = await ad.page.locator('#urn').isVisible();
+    await ad.page.fill('#un', 'حسن'); await ad.page.fill('#uu', 'hassan'); await ad.page.fill('#up', 'hassan123'); await ad.page.click('button[onclick="addUser()"]'); await ad.page.waitForTimeout(900);
+    const u = (await F(ad.page)).docs['users/hassan'];
+    check('S16 the admin adds a warehouse employee, phone optional', seen && !!u && u.role === 'staff' && (await ad.page.locator('main').innerText()).includes('موظف مخزن'), u);
+    await ad.page.evaluate(() => showOrder('AF-1031')); check('S16b a step by a deleted employee still shows his username', (await ad.page.locator('.sheet').innerText()).includes('بواسطة gone1') && ad.page.errs.length === 0, ad.page.errs);
+    await ad.ctx.close();
+  }
+
   await browser.close();
   results.forEach(r => console.log(r));
   console.log(failures ? failures + ' FAILED' : 'ALL CLOUD CHECKS PASSED');
