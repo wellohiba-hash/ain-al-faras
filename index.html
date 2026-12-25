@@ -474,7 +474,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261225.1600';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261225.1615';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -653,9 +653,11 @@ function wa(o){var n=String(o.phone).replace(/\D/g,'').replace(/^0+/,'').replace
 /* telling the customer that the order is with a driver. A web page cannot send by itself: it opens WhatsApp or SMS with the text written.
    The admin's tap is kept in the order log; a driver's tap is kept on his phone (the rules let him change an order only by finishing it).
    Asked for once per assignment, and only for two days after it. */
+/* TELL=0: messaging customers is switched off at the owner's request (buttons and tracking links); set it to 1 to bring all of it back */
+var TELL=window.__tell||0;
 var TOLD=null;
 function toldMap(){if(!TOLD){try{TOLD=JSON.parse(localStorage.getItem('af_told')||'{}')||{}}catch(e){TOLD={}}}return TOLD}
-function needTell(o){if(o.status!='out'||!o.driver||!uph(o.driver))return false;var t=lt(o,'assigned');return !!t&&Date.now()-t<1728e5&&lt(o,'told')<t&&toldMap()[o.id]!==t}
+function needTell(o){if(!TELL||o.status!='out'||!o.driver||!uph(o.driver))return false;var t=lt(o,'assigned');return !!t&&Date.now()-t<1728e5&&lt(o,'told')<t&&toldMap()[o.id]!==t}
 function told(id){var o=findO(id);if(!o||!U||!needTell(o))return;var m=toldMap(),t=lt(o,'assigned');m[id]=t;
   Object.keys(m).forEach(function(k){if(Date.now()-m[k]>1728e5)delete m[k]});try{localStorage.setItem('af_told',JSON.stringify(m))}catch(e){}
   if(ofc()){lg(o,{s:'told'});save()}
@@ -861,8 +863,8 @@ function lateBtns(){var m={},a=[];S.orders.forEach(function(o){if(isLate(o)&&uph
 
 /* ---- customer tracking link: t.html#<tk>. track/<tk> holds only the order code, its state, the city and the driver's name and phone.
    It is written together with the order. TRK stays 0 until the new rules are published, and everything then works as before. */
-var TRK=0;try{TRK=localStorage.getItem('af_tk')=='1'?1:0}catch(e){}
-function trkProbe(){if(TRK||!DB)return;DB.doc('track/ok').get().then(function(){TRK=1;try{localStorage.setItem('af_tk','1')}catch(e){}},function(){})}
+var TRK=0;try{TRK=TELL&&localStorage.getItem('af_tk')=='1'?1:0}catch(e){}
+function trkProbe(){if(!TELL||TRK||!DB)return;DB.doc('track/ok').get().then(function(){TRK=1;try{localStorage.setItem('af_tk','1')}catch(e){}},function(){})}
 function newTk(){var a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',b=new Uint8Array(20),r='';crypto.getRandomValues(b);for(var i=0;i<20;i++)r+=a[b[i]%a.length];return r}
 function trkOf(o){return {id:o.id,st:o.status,dn:o.driver?o.dnm||'':'',dp:o.driver?o.dph||'':'',c:ocity(o),t:Date.now()}}
 function trkUrl(o){return TRK&&o.tk?location.href.split(/[?#]/)[0].replace(/[^\/]*$/,'')+'t.html#'+o.tk:''}

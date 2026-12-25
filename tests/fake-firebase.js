@@ -5,6 +5,7 @@
   var DBS = {}, CACHE = {}, ACC = {}, LISTEN = [], uidN = 0, DEF_AUTH = null, DEF_DB = null;
   var SENT = { __del: true };
   var opts = { oldRules: false };
+  if (window.__SEED && window.__SEED.tell) window.__tell = 1; // customer messages are off by default
   window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [], reads: {}, readTotal: 0 };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   Object.keys(SEED.docs || {}).forEach(function (p) { DBS[p] = clone(SEED.docs[p]); });

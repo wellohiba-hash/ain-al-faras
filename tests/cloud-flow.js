@@ -499,7 +499,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     const Z = [{ id: 'gh', name: 'غدامس', city: 'غدامس', fee: 20, oc: 20 }, { id: 'dj', name: 'درج', city: 'درج', fee: 20, oc: 20 }];
     const O = (i, st, x) => Object.assign({ id: 'AF-' + i, store: 'store1', cust: 'زبون ' + i, phone: '09177000' + (i % 100), addr: 'درج', map: '', note: '', zone: 'dj', zname: 'درج', cod: 100, fee: 20, comm: 20, drv: 0, status: st, driver: /request|pending/.test(st) ? '' : 'driver1', ar: '', ts: now, log: [{ s: 'created', t: now }].concat(/request|pending/.test(st) ? [] : [{ s: 'assigned', d: 'driver1', t: now }]) }, x);
     const mk = (extra, o2) => { const d = { 'meta/config': { zones: Z, fees: { gh: 20, dj: 20 }, period: new Date(now).toISOString().slice(0, 7), closedFor: '', bk: now, bka: now, live: 1, zv: 5 }, 'meta/counter': { next: 1300 }, 'users/hassan': { name: 'حسن', role: 'staff', uid: 'uH', ph: '' }, 'logins/hassan': { v: 1 }, 'users/driver2': { name: 'خالد', role: 'driver', uid: 'uD2', ph: '0921000009' }, 'logins/driver2': { v: 1 } };
-      extra.forEach(o => d['orders/' + o.id] = o); const s = baseSeed(Object.assign({ docs: d }, o2)); s.accounts.push({ email: 'hassan.1@' + D, uid: 'uH', pw: 'hassan123' }); return s; };
+      extra.forEach(o => d['orders/' + o.id] = o); const s = baseSeed(Object.assign({ docs: d }, o2)); s.tell = 1; s.accounts.push({ email: 'hassan.1@' + D, uid: 'uH', pw: 'hassan123' }); return s; };
     const old = 9 * 864e5;
     const seed = mk([O(1250, 'pending', { cust: '5104223' }), O(1251, 'out', { log: [{ s: 'created', t: now - old }, { s: 'assigned', d: 'driver1', t: now - old }] }),
       O(1240, 'returned', { ar: '2026-11', phone: '0911206048', reason: 'رفض الاستلام' }), O(1241, 'returned', { ar: 'd', phone: '+218911206048', reason: 'رفض الاستلام' })]);
@@ -554,6 +554,11 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await nr.page.evaluate(() => { distSheet(); document.querySelector('.dsel').value = 'driver1'; distGo(); }); await nr.page.waitForTimeout(400); const fn = (await F(nr.page)).docs['orders/AF-1250'];
     check('S50 with the old rules orders are still saved, without a link', fn.status === 'out' && !fn.tk && nr.page.errs.length === 0, fn);
     await nr.ctx.close();
+    // the default: no customer messages, no tracking pages
+    const sd = mk([O(1250, 'pending')]); delete sd.tell; const df = await newPage(browser, sd); await login(df.page, 'admin', 'secret123'); await df.page.waitForTimeout(500);
+    await df.page.evaluate(() => { distSheet(); document.querySelector('.dsel').value = 'driver1'; distGo(); }); await df.page.waitForTimeout(400);
+    check('S53 no «notify the customer» buttons and no tracking page by default', !(await df.page.locator('#app').innerText()).includes('تبليغ') && !Object.keys((await F(df.page)).docs).some(k => k.startsWith('track/')) && (await F(df.page)).docs['orders/AF-1250'].status === 'out' && df.page.errs.length === 0, df.page.errs);
+    await df.ctx.close();
     // a failed save keeps the list
     const q = await newPage(browser, mk([])); await login(q.page, 'admin', 'secret123'); await q.page.waitForTimeout(400);
     await q.page.evaluate(() => { quickSheet(); QD.r = [['A1', '0911206048', '5']]; qKeep(); quickSheet(); DB.runTransaction = () => Promise.reject({ code: 'resource-exhausted' }); }); await q.page.click('button:has-text("مراجعة قبل الحفظ")'); await q.page.waitForTimeout(200); await q.page.click('button:has-text("حفظ 1 طلب")'); await q.page.waitForTimeout(400);
