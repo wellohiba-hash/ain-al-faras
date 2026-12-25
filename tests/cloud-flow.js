@@ -495,6 +495,79 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await x.ctx.close();
   }
 
+  { // S40: quick entry, distribution, late reminder, customer record, tracking link
+    const Z = [{ id: 'gh', name: 'غدامس', city: 'غدامس', fee: 20, oc: 20 }, { id: 'dj', name: 'درج', city: 'درج', fee: 20, oc: 20 }];
+    const O = (i, st, x) => Object.assign({ id: 'AF-' + i, store: 'store1', cust: 'زبون ' + i, phone: '09177000' + (i % 100), addr: 'درج', map: '', note: '', zone: 'dj', zname: 'درج', cod: 100, fee: 20, comm: 20, drv: 0, status: st, driver: /request|pending/.test(st) ? '' : 'driver1', ar: '', ts: now, log: [{ s: 'created', t: now }].concat(/request|pending/.test(st) ? [] : [{ s: 'assigned', d: 'driver1', t: now }]) }, x);
+    const mk = (extra, o2) => { const d = { 'meta/config': { zones: Z, fees: { gh: 20, dj: 20 }, period: new Date(now).toISOString().slice(0, 7), closedFor: '', bk: now, bka: now, live: 1, zv: 5 }, 'meta/counter': { next: 1300 }, 'users/hassan': { name: 'حسن', role: 'staff', uid: 'uH', ph: '' }, 'logins/hassan': { v: 1 }, 'users/driver2': { name: 'خالد', role: 'driver', uid: 'uD2', ph: '0921000009' }, 'logins/driver2': { v: 1 } };
+      extra.forEach(o => d['orders/' + o.id] = o); const s = baseSeed(Object.assign({ docs: d }, o2)); s.accounts.push({ email: 'hassan.1@' + D, uid: 'uH', pw: 'hassan123' }); return s; };
+    const old = 9 * 864e5;
+    const seed = mk([O(1250, 'pending', { cust: '5104223' }), O(1251, 'out', { log: [{ s: 'created', t: now - old }, { s: 'assigned', d: 'driver1', t: now - old }] }),
+      O(1240, 'returned', { ar: '2026-11', phone: '0911206048', reason: 'رفض الاستلام' }), O(1241, 'returned', { ar: 'd', phone: '+218911206048', reason: 'رفض الاستلام' })]);
+    const x = await newPage(browser, seed), p = x.page; await login(p, 'admin', 'secret123'); await p.waitForTimeout(500);
+    const yes = async () => { await p.waitForSelector('#ay', { timeout: 3000 }); await p.click('#ay'); await p.waitForTimeout(300); };
+    await p.evaluate(() => adminOrderSheet()); await p.click('.seg2 button:has-text("عدة طلبات")');
+    await p.selectOption('#qzc', 'غدامس'); await p.fill('#qx', 'المسافر');
+    await p.evaluate(() => { const i = document.querySelector('#qr input'), dt = new DataTransfer(); dt.setData('text', '5105769\t0911206048\t0\nالنورس 5109452 0920532260 غدامس 1,794 د.ل\n5130672 09135998371 875\nسطر بدون رقم'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+    const rows = await p.evaluate(() => QD.r.filter(r => r.join('')));
+    check('S40 a pasted list becomes rows: code, phone, amount', JSON.stringify(rows) === JSON.stringify([['5105769', '0911206048', '0'], ['النورس 5109452', '0920532260', '1794'], ['5130672', '09135998371', '875']]), rows);
+    await p.click('button:has-text("مراجعة قبل الحفظ")'); await p.waitForTimeout(300);
+    const n1 = await p.evaluate(() => [...document.querySelectorAll('.qn:not([hidden])')].map(e => e.parentElement.className + ': ' + e.textContent));
+    check('S41 the 11-digit phone is refused and the customer who refused twice is flagged', n1.length === 2 && n1[0].includes('qw') && n1[0].includes('لم يتسلّم 2') && n1[1].includes('qb') && n1[1].includes('11'), n1);
+    check('S41b nothing is saved while a row is wrong', !(await F(p)).docs['orders/AF-1300']);
+    await p.fill('[data-r="2"][data-k="1"]', '٠٩١٣٥٩٨٣٧١'); await p.fill('[data-r="1"][data-k="0"]', '5109452');
+    await p.evaluate(() => { closeSheet(); quickSheet(); }); check('S42 closing the sheet keeps the list', await p.inputValue('[data-r="0"][data-k="0"]') === '5105769' && await p.inputValue('#qx') === 'المسافر');
+    await p.click('button:has-text("مراجعة قبل الحفظ")'); await p.waitForTimeout(300); await p.click('button:has-text("حفظ 3 طلب")'); await p.waitForTimeout(500);
+    let f = await F(p); const a0 = f.docs['orders/AF-1300'], a2 = f.docs['orders/AF-1302'];
+    check('S43 the list is saved in order with its price and commission', f.docs['meta/counter'].next === 1303 && a0.cust === 'المسافر 5105769' && a0.cod === 0 && a0.fee === 20 && a0.comm === 20 && a0.status === 'pending' && a0.snm === 'متجر النور' && a2.phone === '0913598371' && a2.cod === 875 && a2.zname === 'غدامس', [a0, a2]);
+    await p.evaluate(() => { quickSheet(); QD.r = [['5105769', '0911206048', '0']]; qKeep(); quickSheet(); }); await p.click('button:has-text("مراجعة قبل الحفظ")'); await p.waitForTimeout(300);
+    check('S43b the same code cannot be entered twice', (await p.locator('.qb .qn').innerText()).includes('AF-1300')); await p.evaluate(() => { QD.r = []; qKeep(); closeSheet(); });
+    // distribution, one parcel left out
+    await p.evaluate(() => distSheet()); await p.selectOption('.dsel[data-c="غدامس"]', 'driver1'); await p.selectOption('.dsel[data-c="درج"]', 'driver2');
+    await p.evaluate(() => { document.querySelector('input[value="AF-1301"]').checked = false; distGo(); }); await p.waitForTimeout(500); f = await F(p);
+    const g = i => f.docs['orders/AF-' + i], tk = g(1300).tk, tr = f.docs['track/' + tk];
+    check('S44 each city goes to its driver, the unticked parcel stays', g(1300).driver === 'driver1' && g(1302).driver === 'driver1' && g(1250).driver === 'driver2' && g(1301).status === 'pending' && g(1300).status === 'out');
+    check('S44b the cities remember their drivers', JSON.stringify(f.docs['meta/config'].cd) === '{"غدامس":"driver1","درج":"driver2"}' || (f.docs['meta/config'].cd['غدامس'] === 'driver1' && f.docs['meta/config'].cd['درج'] === 'driver2'), f.docs['meta/config'].cd);
+    check('S45 a tracking page is written, without the customer\'s name, address or amount', /^[A-Za-z0-9]{20}$/.test(tk) && !!tr && tr.st === 'out' && tr.dn === 'أحمد' && Object.keys(tr).sort().join() === 'c,dn,dp,id,st,t', tr);
+    check('S45b orders already with a driver get their link too', !!g(1251).tk && !!f.docs['track/' + g(1251).tk]);
+    check('S45c the customer message carries the link', await p.evaluate(tk => decodeURIComponent(wa(findO('AF-1300'))).includes('t.html#' + tk), tk));
+    const lu = await p.evaluate(() => { setF('late'); return [...document.querySelectorAll('.wait a')].map(a => [a.innerText.trim(), decodeURIComponent(a.href)]); });
+    check('S46 the late reminder opens WhatsApp to the driver with the codes', lu.length === 1 && lu[0][0].includes('(1)') && lu[0][1].includes('wa.me/2189') && lu[0][1].includes('1251') && lu[0][1].includes('9 أيام'), lu);
+    await p.evaluate(() => { setF(''); showOrder('AF-1301'); }); await p.waitForTimeout(200); check('S47 no page errors for the admin', p.errs.length === 0, p.errs); await p.evaluate(() => closeSheet());
+    const docs2 = (await F(p)).docs; await x.ctx.close();
+    // the driver finishes an order: the page follows; he cannot touch another one
+    const dv = await newPage(browser, Object.assign(mk([]), { docs: docs2 })); await login(dv.page, 'driver1', 'drv123').catch(() => {}); await dv.page.waitForTimeout(600);
+    if (await dv.page.evaluate(() => !!U)) {
+      await dv.page.evaluate(() => { const o = findO('AF-1300'); o.status = 'delivered'; lg(o, { s: 'delivered' }); save(); }); await dv.page.waitForTimeout(400); const f2 = await F(dv.page);
+      check('S48 when the driver delivers, the tracking page says so', f2.docs['orders/AF-1300'].status === 'delivered' && f2.docs['track/' + tk].st === 'delivered', f2.docs['track/' + tk]);
+      const no = await dv.page.evaluate(async t => { try { await DB.doc('track/' + t).set({ id: 'AF-1250', st: 'delivered', dn: '', dp: '', c: '', t: 1 }); return 'WRITTEN'; } catch (e) { return e.code; } }, docs2['orders/AF-1250'].tk);
+      check('S48b another driver\'s page is refused', no === 'permission-denied', no);
+    } else check('S48 driver sign-in in test', false);
+    await dv.ctx.close();
+    // employee: one order at a time, and distribution
+    const e = await newPage(browser, mk([O(1250, 'pending')])); await login(e.page, 'hassan', 'hassan123'); await e.page.waitForTimeout(500);
+    await e.page.evaluate(() => { quickSheet(); QD.z = 'gh'; QD.r = [['A1', '0911206048', '5'], ['A2', '0911206049', '6']]; qKeep(); quickSheet(); }); await e.page.click('button:has-text("مراجعة قبل الحفظ")'); await e.page.waitForTimeout(200); await e.page.click('button:has-text("حفظ 2 طلب")'); await e.page.waitForTimeout(700);
+    await e.page.evaluate(() => { distSheet(); document.querySelectorAll('.dsel').forEach(s => s.value = 'driver1'); distGo(); }); await e.page.waitForTimeout(500); const fe = (await F(e.page)).docs;
+    check('S49 the employee enters a list and distributes it', fe['orders/AF-1301'].driver === 'driver1' && fe['orders/AF-1250'].status === 'out' && !!fe['track/' + fe['orders/AF-1300'].tk] && e.page.errs.length === 0, e.page.errs);
+    await e.ctx.close();
+    // before the new rules are published: everything works, only the link is missing
+    const nr = await newPage(browser, mk([O(1250, 'pending')])); await nr.page.evaluate(() => { window.__fake.opts.noTrack = true; }); await login(nr.page, 'admin', 'secret123'); await nr.page.waitForTimeout(500);
+    await nr.page.evaluate(() => { distSheet(); document.querySelector('.dsel').value = 'driver1'; distGo(); }); await nr.page.waitForTimeout(400); const fn = (await F(nr.page)).docs['orders/AF-1250'];
+    check('S50 with the old rules orders are still saved, without a link', fn.status === 'out' && !fn.tk && nr.page.errs.length === 0, fn);
+    await nr.ctx.close();
+    // a failed save keeps the list
+    const q = await newPage(browser, mk([])); await login(q.page, 'admin', 'secret123'); await q.page.waitForTimeout(400);
+    await q.page.evaluate(() => { quickSheet(); QD.r = [['A1', '0911206048', '5']]; qKeep(); quickSheet(); DB.runTransaction = () => Promise.reject({ code: 'resource-exhausted' }); }); await q.page.click('button:has-text("مراجعة قبل الحفظ")'); await q.page.waitForTimeout(200); await q.page.click('button:has-text("حفظ 1 طلب")'); await q.page.waitForTimeout(400);
+    check('S51 when the quota is used up the list stays on the device', await q.page.inputValue('[data-r="0"][data-k="0"]') === 'A1' && JSON.parse(await q.page.evaluate(() => localStorage.getItem('af_qd'))).r[0][0] === 'A1');
+    await q.ctx.close();
+    // the customer's page itself
+    const c = await (await browser.newContext({ locale: 'ar' })).newPage(); let st = 'out'; const ce = []; c.on('pageerror', e => ce.push(e.message));
+    await c.route(/^https?:/, r => /firestore\.googleapis/.test(r.request().url()) ? (/BBBB/.test(r.request().url()) ? r.fulfill({ status: 404, body: '{}' }) : r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ fields: { id: { stringValue: 'AF-1300' }, st: { stringValue: st }, dn: { stringValue: '<img src=x onerror=alert(1)>سالم' }, dp: { stringValue: '0913639687' }, c: { stringValue: 'درج' }, t: { integerValue: String(now) } } }) })) : r.abort());
+    const tp = 'file://' + require('path').resolve(__dirname, '../t.html'); await c.goto(tp + '#' + 'A'.repeat(20)); await c.waitForTimeout(300); const t1 = await c.locator('main').innerText();
+    st = 'delivered'; await c.click('#r'); await c.waitForTimeout(300); const t2 = await c.locator('main').innerText(); await c.goto('about:blank'); await c.goto(tp + '#' + 'B'.repeat(20)); await c.waitForTimeout(300); const t3 = await c.locator('main').innerText(); await c.goto('about:blank'); await c.goto(tp + '#bad'); const t4 = await c.locator('main').innerText();
+    check('S52 the customer page shows the state, the driver, and clear messages for a bad or expired link', t1.includes('طلبك مع المندوب') && t1.includes('سالم') && t1.includes('<img') && t2.includes('تم تسليم طلبك') && t3.includes('لا توجد متابعة') && t4.includes('الرابط غير صحيح') && !ce.length, ce);
+    await c.context().close();
+  }
+
   await browser.close();
   results.forEach(r => console.log(r));
   console.log(failures ? failures + ' FAILED' : 'ALL CLOUD CHECKS PASSED');

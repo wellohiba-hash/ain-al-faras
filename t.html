@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFF9EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#07181F" media="(prefers-color-scheme: dark)">
+<title>متابعة طلبك – عين الفرس</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Readex+Pro:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#FFF9EC;--card:#fff;--ink:#0B2530;--mute:#4D6672;--line:#E8DFCB;--blue:#0076A8;--act:#01A8DC;--on:#04222E;--ok:#157A4C;--bad:#A32B22;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#07181F;--card:#0E2631;--ink:#EAF4F8;--mute:#9AB5C2;--line:#21404E;--blue:#5CC8EE;--act:#2BB5E8;--ok:#5FD39A;--bad:#FF9C90}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro",Tahoma,Arial,sans-serif;min-height:100vh}
+main{max-width:460px;margin:0 auto;padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}header img{width:52px;height:52px;border-radius:12px}header b{font:700 24px/1.2 Amiri,serif}
+.c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px}
+.id{color:var(--mute);font-size:14px;direction:ltr;text-align:right}h1{font-size:24px;line-height:1.35;margin:4px 0 6px;text-wrap:balance}p{margin:0;color:var(--mute)}
+ol{list-style:none;margin:20px 0 0;padding:0}li{display:flex;gap:12px;align-items:center;color:var(--mute);padding-bottom:18px;position:relative}li:last-child{padding-bottom:0}
+li::before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid var(--line);background:var(--card);flex:none;z-index:1}
+li:not(:last-child)::after{content:"";position:absolute;inset-inline-start:8px;top:20px;bottom:-4px;width:2px;background:var(--line)}
+li.d{color:var(--ink)}li.d::before{background:var(--blue);border-color:var(--blue)}li.d.p::after{background:var(--blue)}li.n{font-weight:700}
+.ok h1{color:var(--ok)}.bad h1{color:var(--bad)}
+a.b,button{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;font:600 16px "Readex Pro",Tahoma,sans-serif;text-decoration:none;width:100%;cursor:pointer}
+a.b{background:var(--act);color:var(--on);margin-top:12px}button{background:none;border:1.5px solid var(--line);color:var(--ink)}
+footer{text-align:center;color:var(--mute);font-size:14px;margin-top:18px}footer a{color:var(--blue);font-weight:600;direction:ltr;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<main><header><img src="icon-192.png" alt=""><b>شركة عين الفرس</b></header><div id="v" aria-live="polite"><section class="c"><p>جارٍ تحميل حالة الطلب…</p></section></div>
+<button type="button" id="r" hidden>تحديث الحالة</button><footer>للاستفسار: <a href="tel:0910022099">0910022099</a></footer></main>
+<script>
+/* reads one public document (track/<code>) through Firestore's web address: no sign-in, no Firebase library.
+   The key is the same public web key the app uses; firestore.rules decide what it can read. */
+var URL0='https://firestore.googleapis.com/v1/projects/ain-al-faras/databases/(default)/documents/track/',KEY='AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI';
+var T={pending:['طلبك في مخزن الشركة','سيخرج مع المندوب قريباً.',1],out:['طلبك مع المندوب','تأكد أن هاتفك متاح، سيتصل بك المندوب.',2],delivered:['تم تسليم طلبك','شكراً لتعاملك معنا.',3,'ok'],
+ failed:['تعذّر تسليم طلبك','تواصل مع المندوب أو المكتب لتحديد موعد جديد.',2,'bad'],atoffice:['طلبك في مكتب الشركة','تواصل مع المكتب لاستلامه أو إعادة إرساله.',1,'bad'],returned:['رجع الطلب إلى المتجر','للاستفسار تواصل مع المتجر.',0,'bad'],cancelled:['أُلغي الطلب','للاستفسار تواصل مع المتجر.',0,'bad']};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function show(h){document.getElementById('v').innerHTML=h}
+function msg(h,p){show('<section class="c"><h1>'+h+'</h1><p>'+p+'</p></section>')}
+function load(){var k=location.hash.slice(1),b=document.getElementById('r');b.hidden=false;
+  if(!/^[A-Za-z0-9]{20}$/.test(k)){b.hidden=true;msg('الرابط غير صحيح','افتح الرابط كما وصلك في الرسالة كاملاً.');return}
+  b.disabled=true;fetch(URL0+k+'?key='+KEY,{cache:'no-store'}).then(function(r){if(r.status==404||r.status==403)throw 'no';if(!r.ok)throw 'busy';return r.json()}).then(function(j){
+    var f=j.fields||{},g=function(n){var x=f[n]||{};return x.stringValue||x.integerValue||x.doubleValue||''},s=T[g('st')];if(!s)throw 'busy';
+    var ph=g('dp').replace(/[^\d+]/g,''),d=new Date(+g('t')),n=s[2],L=['في المخزن','مع المندوب','تم التسليم'];
+    show('<section class="c '+(s[3]||'')+'"><div class="id">'+esc(g('id'))+'</div><h1>'+s[0]+'</h1><p>'+s[1]+'</p>'+
+      (n?'<ol>'+L.map(function(x,i){return '<li class="'+(i<n?'d':'')+(i<n-1?' p':'')+(i==n-1?' n':'')+'">'+x+'</li>'}).join('')+'</ol>':'')+'</section>'+
+      ((g('st')=='out'||g('st')=='failed')&&g('dn')?'<section class="c"><p>المندوب</p><h1 style="font-size:19px;color:inherit">'+esc(g('dn'))+'</h1>'+(ph?'<a class="b" href="tel:'+ph+'">اتصال بالمندوب</a>':'')+'</section>':'')+
+      '<footer style="margin:0 0 14px">'+(g('c')?esc(g('c'))+' · ':'')+'آخر تحديث '+d.toLocaleString('ar-LY-u-nu-latn',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})+'</footer>')})
+  .catch(function(e){if(e=='no')msg('لا توجد متابعة لهذا الطلب','ربما انتهت مدة الرابط. تواصل مع المكتب للاستفسار.');else msg('تعذّر تحميل الحالة','تحقق من الاتصال بالإنترنت ثم اضغط تحديث.')}).then(function(){b.disabled=false})}
+document.getElementById('r').onclick=load;window.addEventListener('hashchange',load);load();
+</script>
+</body>
+</html>

@@ -66,7 +66,8 @@ service cloud.firestore {
     // hand a return or a cancelled parcel to its store, note that the customer was told. No money field, no delivery, no cancelling.
     function staffStepOk() {
       return logKept() && d().log[d().log.size() - 1].by == me()
-        && changed().hasOnly(['status','driver','reason','log','back','snm','sph','dnm','dph'])
+        && changed().hasOnly(['status','driver','reason','log','back','snm','sph','dnm','dph','tk'])
+        && (d().get('tk', '') == resource.data.get('tk', '') || (resource.data.get('tk', '') == '' && d().tk.matches('[A-Za-z0-9]{20}')))
         && d().get('snm', '') is string && d().get('snm', '').size() <= 200 && d().get('sph', '') is string && d().get('sph', '').size() <= 40
         && d().get('dnm', '') is string && d().get('dnm', '').size() <= 200 && d().get('dph', '') is string && d().get('dph', '').size() <= 40
         && (d().status == 'cancelled' || !changed().hasAny(['back']))
@@ -166,6 +167,24 @@ service cloud.firestore {
     }
 
     // proof of delivery photo: the driver of the order adds it while the order is with him; the admin, the store and that driver can see it
+    // the customer's tracking page (t.html): one order's code, state, city and driver, under a random 20-character name.
+    // Anyone who has the link can open it; nobody can list them. It must match its order at the moment it is written.
+    function trackOk(k) {
+      return k.matches('[A-Za-z0-9]{20}') && d().keys().hasOnly(['id','st','dn','dp','c','t'])
+        && d().id is string && d().id.matches('AF-[0-9]+') && d().c is string && d().c.size() <= 100 && d().t is number
+        && trackSame(k, getAfter(/databases/$(database)/documents/orders/$(d().id)).data);
+    }
+    function trackSame(k, o) {
+      return o.tk == k && d().st == o.status && d().dn in ['', o.get('dnm', '')] && d().dp in ['', o.get('dph', '')]
+        && (isStaff() || (isStore() && o.store == me()) || (isDriver() && o.driver == me()));
+    }
+    match /track/{k} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() || (ok() && trackOk(k));
+      allow delete: if isAdmin();
+    }
+
     match /pod/{id} {
       function ord() { return get(/databases/$(database)/documents/orders/$(id)).data; }
       allow read: if isAdmin() || (isStore() && ord().store == me()) || (isDriver() && ord().driver == me());
