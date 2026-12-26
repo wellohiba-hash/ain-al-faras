@@ -477,7 +477,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261226.1800';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261226.1805';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -1829,7 +1829,7 @@ function nsHtml(){var by={},l=S.orders.filter(sDue);l.forEach(function(o){(by[o.
   if(!ks.length)return '<section class="card">'+empty('wallet','جميع الطلبات المسلّمة مسوّاة','لا توجد طلبات مسلّمة بانتظار التسوية مع المتاجر.')+'</section>';
   var tot=r2(sNet(l));
   return '<section class="card"><div class="oc-h"><h2 class="ct" style="margin:0">حسب المتجر</h2><span class="mu">'+l.length+' طلب · للمتاجر '+fm(tot)+'</span></div>'+
-    ks.map(function(k){var a=by[k],net=r2(sNet(a));return '<div class="urow'+(SF==k?' on':'')+'"><button type="button" class="ut lnk nsb" data-u="'+esc(k)+'" onclick="SF=SF==this.dataset.u?\'\':this.dataset.u;render()"><b>'+esc(un(k))+'</b><span class="mu">'+a.length+' طلب · أقدمها '+dmy(ymdv(Math.min.apply(null,a.map(function(o){return o.ts||0}))))+'</span></button><b class="amt">'+fm(Math.abs(net))+'</b><button type="button" class="btn sm pri" data-u="'+esc(k)+'" onclick="settle(\'store\',this.dataset.u)">تسوية</button></div>'}).join('')+
+    ks.map(function(k){var a=by[k],net=r2(sNet(a));return '<div class="urow'+(SF==k?' on':'')+'"><button type="button" class="ut lnk nsb" data-u="'+esc(k)+'" onclick="SF=SF==this.dataset.u?\'\':this.dataset.u;render()"><b>'+esc(un(k))+'</b><span class="mu">'+a.length+' طلب · أقدمها '+dmy(ymdv(Math.min.apply(null,a.map(function(o){return o.ts||0}))))+'</span></button>'+amtS(false,net)+'<button type="button" class="btn sm pri" data-u="'+esc(k)+'" onclick="settle(\'store\',this.dataset.u)">تسوية</button></div>'}).join('')+
     '<p class="mu" style="margin-top:8px">المبلغ المستحق للمتجر: المحصّل من الزبون بعد خصم رسوم التوصيل.</p></section>'+
     (SF?'<div class="row" style="margin:4px 0 10px;align-items:center;gap:8px"><span class="chip">'+esc(un(SF))+'</span><button type="button" class="btn sm ghost" onclick="SF=\'\';render()">كل المتاجر</button></div>':'')+
     '<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>'}
