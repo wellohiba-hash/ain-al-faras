@@ -80,6 +80,10 @@ const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== un
     DF = 'driver1'; render(); r.both = ids(); r.kept = document.getElementById('fst').value; tab('orders'); r.reset = PF === '' && DF === '';
     r.wide = document.documentElement.scrollWidth <= innerWidth; tab('arch'); openArch('dl'); r.arch = !!document.getElementById('fst'); PF = 'store2'; render(); r.archN = document.querySelectorAll('#ol .oc').length; tab('orders'); S.orders = keep; render(); return r; });
   check('O25 the store filter lists one store, updates the counts, works with the driver filter and in the archive', pf.store === 'AF-1901,AF-1902' && pf.count === '2' && pf.both === 'AF-1902' && pf.kept === 'store2' && pf.reset && pf.wide && pf.arch && pf.archN === 0, pf);
+  // a store with one prepaid order owes its delivery: shown as a minus amount
+  const ng = await p.evaluate(() => { const keep = [S.orders, S.setl], n = Date.now(); S.orders = [Object.assign(JSON.parse(JSON.stringify(findO('AF-1003'))), { id: 'AF-1950', store: 'store2', cod: 0, fee: 20, comm: 20, drv: 0, status: 'delivered', driver: '', pk: 1, sp: undefined })]; S.setl = [{ k: 'n1', t: n, role: 'store', u: 'store2', name: 'م', amt: -20, n: 1 }];
+    const d = document.createElement('div'); d.innerHTML = dueSec(); const a = d.querySelector('.amt'); const h = document.createElement('div'); h.innerHTML = setlHtml(); const r = { due: a.textContent, red: a.classList.contains('neg'), who: d.textContent.includes('عليه للمكتب'), past: h.querySelector('.amt').textContent }; S.orders = keep[0]; S.setl = keep[1]; return r; });
+  check('O26 a store that owes the office shows a minus amount before and after settling', ng.due === '−20 د.ل' && ng.red && ng.who && ng.past === '−20 د.ل', ng);
   // deleting an account: open work stops it, finished orders do not
   await p.evaluate(() => { delUser('driver1'); });
   check('O15 a driver who still holds parcels cannot be deleted, and the order is named', await p.locator('#ay').count() === 0 && await p.evaluate(() => !!usr('driver1') && document.body.innerText.includes('AF-1003')));

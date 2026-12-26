@@ -228,6 +228,8 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:36px;backgroun
   .tb th,.tb td{padding-inline:5px;font-size:13px}}
 .tel{display:inline-block;padding-block:7px;margin-block:-7px}
 
+/* a negative account */
+.amt.neg{color:var(--bad-fg)}
 /* which employee did a step */
 .tl .by{display:block;font-size:12.5px;font-weight:500;color:var(--nav-on)}
 
@@ -475,7 +477,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261226.1745';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261226.1800';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -1037,7 +1039,7 @@ function settle(role,u){
   var warn='';
   if(role=='driver'){var nc=noComm(u);if(nc.length)warn=' تنبيه: بحوزته أيضاً '+num(sum(nc,'cod'))+' د.ل من '+nc.length+' طلب بدون عمولة محددة، وهي غير مشمولة في هذا المبلغ. حدّد عمولتها أولاً لاحتسابها.'}
   else{var np=l.filter(function(o){return o.driver&&!o.dp&&+o.cod>0});if(np.length)warn=' تنبيه: '+num(sum(np,'cod'))+' د.ل من '+np.length+' طلب لم تُسوَّ بعد مع المندوب ('+np.map(function(o){return un(o.driver)}).filter(function(n,i,x){return x.indexOf(n)==i}).join('، ')+').'}
-  ask((rec?'تأكيد استلام '+a+' من ':'تأكيد دفع '+a+' إلى ')+nm+'؟ عدد الطلبات: '+l.length+(warn?'.'+warn:''),function(){
+  ask((rec?'تأكيد استلام '+a+' من ':'تأكيد دفع '+a+' إلى ')+nm+'؟ عدد الطلبات: '+l.length+(role!='driver'&&net<0?'. حسابه بالسالب، أي أن المتجر هو من يدفع للمكتب':'')+(warn?'.'+warn:''),function(){
     /* the live data may have changed while the question was open (another device settled, or an order changed): never record an amount that no longer matches */
     l=due();if(sig(l)!=ids||r2(role=='driver'?dNet(l):sNet(l))!=net){render();toast('تغيّرت طلبات هذا الحساب أثناء التأكيد. راجع المبلغ ثم أعد التسوية');return}
     var now=Date.now();l.forEach(function(o){o[role=='driver'?'dp':'sp']=now});
@@ -1519,7 +1521,7 @@ function printSetl(k){if(doneWait(function(){printSetl(k)}))return;var x=(S.setl
     (rt.length?'<h3 class="ss-h">'+(dv?'الرواجع المسلّمة للمكتب':'الرواجع والملغاة المسلّمة للمتجر')+' ('+rt.length+')</h3><table><thead><tr><th>#</th><th>الكود</th><th>الزبون</th><th>'+(dv?'المتجر':'المدينة')+'</th><th>الحالة</th><th>السبب</th><th>تاريخ الاستلام</th></tr></thead><tbody>'+
       rt.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td dir="ltr">'+esc(o.id)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(dv?un(o.store):ocity(o))+'</td><td>'+(isCancel(o)?'ملغي':'راجع')+'</td><td>'+esc(o.reason||'—')+'</td><td>'+d(rtT(o))+'</td></tr>'}).join('')+'</tbody></table>':'')+
     '<div class="ds-tot"><div><span>طلبات مسلّمة</span><b>'+dl.length+'</b></div><div><span>المحصّل من الزبائن</span><b>'+fm(cod)+'</b></div><div><span>'+(dv?'أجرة المندوب':'رسوم التوصيل')+'</span><b>'+fm(cut)+'</b></div><div><span>'+
-      (dv?(net>=0?'المبلغ المستلم من المندوب':'المدفوع للمندوب'):(net>=0?'المبلغ المدفوع للمتجر':'على المتجر للمكتب'))+'</span><b>'+fm(Math.abs(net))+'</b></div></div>'+
+      (dv?(net>=0?'المبلغ المستلم من المندوب':'المدفوع للمندوب'):(net>=0?'المبلغ المدفوع للمتجر':'على المتجر للمكتب'))+'</span><b>'+fm(dv?Math.abs(net):net)+'</b></div></div>'+
     (rt.length?'<p class="ss-n">'+(dv?'رواجع سلّمها المندوب للمكتب: ':'رواجع وملغاة سُلّمت للمتجر: ')+rt.length+' طرد.</p>':'')+
     '<div class="ds-sig"><span>توقيع '+who+': ....................</span><span>توقيع المكتب: ....................</span></div></section>')}
 
@@ -1676,14 +1678,16 @@ function listHtml(){var list=visList();
 /* ---- finance ---- */
 function setlHtml(role,u){var adm=U.role=='admin',l=(S.setl||[]).filter(function(x){return (!role||x.role==role)&&(!u||x.u==u)}).slice(0,adm?12:6);if(!l.length)return '';
   return sec('آخر التسويات',l.map(function(x){var rec=(x.role=='driver')==(x.amt>=0);
-    return '<div class="urow stl"><div class="ut"><b>'+(adm?esc(x.name):(rec?'سلّمت للشركة':'استلمت من الشركة'))+'</b><span class="mu">'+fmtT(x.t)+' · الطلبات: '+x.n+'</span></div>'+(adm?'<span class="chip">'+(rec?'استلام':'دفع')+'</span>':'')+'<b class="amt">'+fm(Math.abs(x.amt))+'</b>'+'<button type="button" class="btn sm" data-k="'+esc(x.k)+'" aria-label="طباعة كشف التسوية" onclick="printSetl(this.dataset.k)">'+ic('print',16)+'كشف</button>'+(adm?'<button type="button" class="btn sm ghost" data-k="'+esc(x.k)+'" onclick="unsettle(this.dataset.k)">تراجع</button>':'')+'</div>'}).join(''))}
+    return '<div class="urow stl"><div class="ut"><b>'+(adm?esc(x.name):(rec?'سلّمت للشركة':'استلمت من الشركة'))+'</b><span class="mu">'+fmtT(x.t)+' · الطلبات: '+x.n+'</span></div>'+(adm?'<span class="chip">'+(rec?'استلام':'دفع')+'</span>':'')+amtS(x.role=='driver',x.amt)+'<button type="button" class="btn sm" data-k="'+esc(x.k)+'" aria-label="طباعة كشف التسوية" onclick="printSetl(this.dataset.k)">'+ic('print',16)+'كشف</button>'+(adm?'<button type="button" class="btn sm ghost" data-k="'+esc(x.k)+'" onclick="unsettle(this.dataset.k)">تراجع</button>':'')+'</div>'}).join(''))}
 function unsetSec(){var l=S.orders.filter(function(o){return o.status=='delivered'&&!hasC(o)});if(!l.length)return '';
   return sec('طلبات بدون عمولة محددة ('+l.length+')','<p class="mu" style="margin-bottom:10px">حدّد عمولة المكتب لكل طلب من تفاصيله. الطلب بدون عمولة لا يُحسب في حساب المندوب.</p>'+
   l.map(function(o){return '<div class="urow"><span class="code">'+esc(o.id)+'</span><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu">'+esc(un(o.driver))+'</span></div><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="showOrder(this.dataset.id)">تحديد</button></div>'}).join(''))}
+/* a store that owes the office (prepaid orders whose delivery it pays) shows a minus amount in red */
+function amtS(dv,n){return '<b class="amt'+(!dv&&n<0?' neg':'')+'">'+fm(dv?Math.abs(n):n)+'</b>'}
 function dueSec(){var rows=[];
   S.users.forEach(function(a){if(a.role!='store'&&a.role!='driver')return;var dv=a.role=='driver',l=S.orders.filter(function(o){return dv?(o.driver==a.u&&dDue(o)):(o.store==a.u&&sDue(o))}),nc=dv?noComm(a.u):[];if(!l.length&&!nc.length)return;
     var net=r2(dv?dNet(l):sNet(l)),rec=dv==(net>=0);
-    rows.push('<div class="urow"><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' · الطلبات: '+l.length+' · '+(rec?'يسلّم للمكتب':'يستلم من المكتب')+'</span>'+(dv?'':'<button type="button" class="lnk nsl" data-u="'+esc(a.u)+'" onclick="goNs(this.dataset.u)">عرض الطلبات</button>')+(nc.length?'<span class="ncash">بحوزته أيضاً '+fm(sum(nc,'cod'))+' من '+nc.length+' طلب بدون عمولة</span>':'')+'</div><b class="amt">'+fm(Math.abs(net))+'</b>'+(l.length?'<button type="button" class="btn sm pri" data-r="'+a.role+'" data-u="'+esc(a.u)+'" onclick="settle(this.dataset.r,this.dataset.u)">تسوية</button>':'')+'</div>')});
+    rows.push('<div class="urow"><div class="ut"><b>'+esc(a.name)+'</b><span class="mu">'+RL[a.role]+' · الطلبات: '+l.length+' · '+(!dv&&net<0?'عليه للمكتب':rec?'يسلّم للمكتب':'يستلم من المكتب')+'</span>'+(dv?'':'<button type="button" class="lnk nsl" data-u="'+esc(a.u)+'" onclick="goNs(this.dataset.u)">عرض الطلبات</button>')+(nc.length?'<span class="ncash">بحوزته أيضاً '+fm(sum(nc,'cod'))+' من '+nc.length+' طلب بدون عمولة</span>':'')+'</div>'+amtS(dv,net)+(l.length?'<button type="button" class="btn sm pri" data-r="'+a.role+'" data-u="'+esc(a.u)+'" onclick="settle(this.dataset.r,this.dataset.u)">تسوية</button>':'')+'</div>')});
   return sec('حسابات بانتظار التسوية',rows.length?rows.join(''):'<p class="mu">كل الحسابات مسوّاة، لا توجد مبالغ معلّقة.</p>')}
 function finD(){
   var m=S.orders.filter(function(o){return o.driver==U.u}),due=m.filter(dDue),net=r2(dNet(due)),dl=m.filter(function(o){return o.status=='delivered'}),
