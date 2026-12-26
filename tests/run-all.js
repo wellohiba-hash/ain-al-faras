@@ -40,6 +40,8 @@ try {
   run('seal-flow.js', [path.join(root, 'index.html')]);
   console.log('== customer record for stores ==');
   run('record-flow.js', [path.join(root, 'index.html')]);
+  console.log('== parcel rescue: the store decides after a failed delivery ==');
+  run('rescue-flow.js', [path.join(root, 'index.html')]);
   console.log('== public page for new stores ==');
   run('about-flow.js', []);
   console.log('\nALL SUITES PASSED');

@@ -57,6 +57,9 @@
       if (mo && kind === 'update') { var od = DBS[path]; return !!od && od.driver === u && od.status === 'out' && Object.keys(data).every(function (k) { return ['status', 'reason', 'log', 'pod'].indexOf(k) >= 0; }); }
       if (mp) { var oo = DBS['orders/' + mp[1]]; return !!oo && oo.driver === u && oo.status === 'out' && data && data.id === mp[1] && typeof data.img === 'string'; }
     }
+    // a store: what to do with its parcel after a failed delivery (rq), and nothing else
+    if (pr && pr.role === 'store' && kind === 'update' && /^orders\//.test(path)) { var ro = DBS[path];
+      return !opts.noCust && !!ro && ro.store === me(cur().email) && ['failed', 'atoffice'].indexOf(ro.status) >= 0 && Object.keys(data).every(function (k) { return ['rq', 'log'].indexOf(k) >= 0; }) && !!data.rq; }
     // the warehouse employee: mirror of staffStepOk / staffNewOk
     if (pr && pr.role === 'staff') {
       var su = me(cur().email), so = /^orders\/(.+)$/.exec(path), od0 = DBS[path];

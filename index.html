@@ -243,6 +243,7 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:36px;backgroun
 .nbad{background:var(--warn-bg);color:var(--warn-fg)}#rep:not(:empty){margin:0 0 12px}form>div>#rep:not(:empty){margin:12px 0 0}
 .crec{display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:var(--rb);color:var(--rf);--rb:var(--surface-2);--rf:var(--ink)}.crec b{display:flex;align-items:center;gap:8px;font-size:15.5px}.crec p{margin:0;font-size:14px;line-height:1.7}
 .crec.ok{--rb:var(--ok-bg);--rf:var(--ok-fg)}.crec.mid{--rb:var(--warn-bg);--rf:var(--warn-fg)}.crec.no{--rb:var(--bad-bg);--rf:var(--bad-fg)}
+.rqs{display:grid;gap:6px}.rqs>p{margin:0}.rqr{flex-wrap:wrap}.rqt{color:var(--warn-fg);font-size:14px}.note.rqn{background:var(--accent-soft);color:var(--ink)}.sheet [hidden]{display:none!important}
 .cbar{display:flex;gap:3px;height:7px}.cbar i{border-radius:4px;background:currentColor;min-width:7px}.cbar i+i,.cbar i.x{opacity:.28}
 
 /* order cards */
@@ -1579,11 +1580,12 @@ function printSetl(k){if(doneWait(function(){printSetl(k)}))return;var x=(S.setl
 var NSEEN=null,NUSER='';
 function nState(){return 'Notification' in window?Notification.permission:'na'}
 function notifyCheck(){if(!U||ofc())return;if(NUSER!=U.u){NUSER=U.u;NSEEN=null;try{NSEEN=JSON.parse(localStorage.getItem('af_seen_'+U.u)||'null')}catch(e){}}
-  var seen={},msgs=[];S.orders.forEach(function(o){if(U.role=='driver'?o.driver!=U.u:o.store!=U.u)return;var k=o.status+'|'+(o.driver||'');seen[o.id]=k;if(!NSEEN)return;var p=NSEEN[o.id];if(p===k)return;
+  var seen={},msgs=[],bad=0;S.orders.forEach(function(o){if(U.role=='driver'?o.driver!=U.u:o.store!=U.u)return;var k=o.status+'|'+(o.driver||'');seen[o.id]=k;if(!NSEEN)return;var p=NSEEN[o.id];if(p===k)return;
     if(U.role=='driver'&&o.status=='out'&&p!=='out|'+U.u)msgs.push(['طلب جديد بعهدتك '+o.id,o.cust+' — '+ocity(o)+(o.cod>0?' — تحصيل '+fm(o.cod):''),o.id]);
-    if(U.role=='store'&&o.status=='delivered'&&p&&p.indexOf('delivered|')!==0)msgs.push(['تم تسليم طلبك '+o.id,'وصل للزبون '+o.cust,o.id])});
+    if(U.role=='store'&&o.status=='delivered'&&p&&p.indexOf('delivered|')!==0)msgs.push(['تم تسليم طلبك '+o.id,'وصل للزبون '+o.cust,o.id]);
+    if(U.role=='store'&&o.status=='failed'&&p&&p.indexOf('failed|')!==0){bad++;msgs.push(['لم يُسلَّم طلبك '+o.id,o.cust+': '+(o.reason||'فشل التسليم')+(RSQ?'. افتحه وقرّر قبل أن يرجع':''),o.id])}});
   NSEEN=seen;try{localStorage.setItem('af_seen_'+U.u,JSON.stringify(seen))}catch(e){}
-  if(msgs.length>3)msgs=[[U.role=='driver'?'عندك '+msgs.length+' طلبات جديدة':'تم تسليم '+msgs.length+' من طلباتك',U.role=='driver'?'افتح مهام اليوم':'افتح طلباتي','many']];
+  if(msgs.length>3)msgs=[[U.role=='driver'?'عندك '+msgs.length+' طلبات جديدة':bad?'تحديث على '+msgs.length+' من طلباتك'+'، منها '+bad+' لم تُسلَّم':'تم تسليم '+msgs.length+' من طلباتك',U.role=='driver'?'افتح مهام اليوم':'افتح طلباتي','many']];
   msgs.forEach(function(m){notify(m[0],m[1],m[2])})}
 function notify(t,b,id){NLOG.push(t);try{if(navigator.vibrate)navigator.vibrate([120,60,120])}catch(e){}
   if(document.visibilityState=='visible'){toast(t+' — '+b);return}
@@ -1594,15 +1596,61 @@ function askNoti(){if(nState()=='na'){toast('هذا الجهاز لا يدعم �
   Notification.requestPermission().then(function(p){toast(p=='granted'?'تم تفعيل الإشعارات':'الإشعارات مغلقة. فعّلها من إعدادات التطبيق في الهاتف');if(SH)showAccount();else render()})}
 function hideNb(){try{localStorage.setItem('af_nb_'+U.u,'1')}catch(e){}render()}
 function notiBanner(){if(!U||ofc()||nState()!='default')return '';try{if(localStorage.getItem('af_nb_'+U.u))return ''}catch(e){}
-  return '<div class="card nban"><span class="am-i">'+ic('bell',20)+'</span><p>'+(U.role=='driver'?'فعّل الإشعارات ليصلك تنبيه عند تعيين طلب جديد لك.':'فعّل الإشعارات ليصلك تنبيه عند تسليم طلبك للزبون.')+'</p><button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button><button type="button" class="btn icon sm ghost" aria-label="إخفاء" onclick="hideNb()">'+ic('x',16)+'</button></div>'}
+  return '<div class="card nban"><span class="am-i">'+ic('bell',20)+'</span><p>'+(U.role=='driver'?'فعّل الإشعارات ليصلك تنبيه عند تعيين طلب جديد لك.':'فعّل الإشعارات ليصلك تنبيه عند تسليم طلبك للزبون أو فشل التسليم.')+'</p><button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button><button type="button" class="btn icon sm ghost" aria-label="إخفاء" onclick="hideNb()">'+ic('x',16)+'</button></div>'}
+
+/* ---- saving a parcel before it comes back: delivery failed, so the store says what to do (o.rq) and the office does it in one tap.
+   A decision belongs to one failure (rq.f = the time of that failure), so an old one never counts for a new failure. The store changes no order field itself. ---- */
+var RQA={again:'أعد المحاولة',less:'خفّض المبلغ',addr:'صحّح الرقم أو العنوان',back:'أرجع الطرد'},RQP='';
+function rqOf(o){var q=o.rq;return q&&typeof q=='object'&&Object.prototype.hasOwnProperty.call(RQA,q.a)&&q.f===lt(o,'failed')?q:null}
+function rqTxt(o){var q=rqOf(o);if(!q)return '';return RQA[q.a]+(q.a=='less'?' إلى '+fm(+q.v||0):'')+(q.p?'، الرقم '+esc(q.p):'')+(q.n?'، '+esc(q.n):'')}
+function rqLine(o){var s=rqTxt(o);return s&&(isOpenRet(o)||o.status=='out')?'<div class="note rqn"><b>قرار المتجر:</b> '+s+'</div>':''}
+function rqAsk(o){return RSQ&&U.role=='store'&&o.store==U.u&&isOpenRet(o)&&!rqOf(o)&&Date.now()-lt(o,'failed')<6048e5}
+/* the store's button appears only when the server's new rules are there: they came together with the customer record */
+var RSQ=CLOUD?0:1;
+function rqProbe(){if(!CLOUD||!DB||!U||U.role!='store'||RSQ)return;DB.doc('cust/0').get({source:'server'}).then(function(){RSQ=1;sync()},function(){})}
+function rqStore(){var l=S.orders.filter(rqAsk);if(!l.length)return '';
+  return '<section class="card rqs"><h2 class="ct">'+ic('alert',18)+' طلبات تنتظر قرارك ('+l.length+')</h2><p class="mu">لم يتم تسليمها. قرّر الآن قبل أن ترجع إليك.</p>'+l.slice(0,5).map(function(o){
+    return '<div class="urow"><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu"><span class="ltr">'+esc(o.id)+'</span>، '+esc(o.reason||'فشل التسليم')+'</span></div><button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="rqSheet(this.dataset.id)">قرّر</button></div>'}).join('')+(l.length>5?'<p class="mu">والباقي في «طلباتي».</p>':'')+'</section>'}
+function rqSheet(id){var o=findO(id);if(!o||U.role!='store'||!isOpenRet(o))return;var q=rqOf(o);RQP=q?q.a:'';
+  var m='https://wa.me/218'+pkey(o.phone)+'?text='+encodeURIComponent('السلام عليكم '+o.cust+'، معك '+U.name+'. حاول المندوب تسليم طلبك '+o.id+' ولم يتمكن. هل ما زلت تريده؟ ومتى يناسبك الاستلام؟');
+  openSheet(shHead('ماذا نفعل بالطلب '+esc(o.id)+'؟')+'<div class="why">'+esc(o.cust)+': '+esc(o.reason||'فشل التسليم')+'</div>'+
+    '<div class="acts two"><a class="btn" href="tel:'+esc(dg(o.phone))+'">'+ic('phone',18)+'اتصل بالزبون</a><a class="btn" target="_blank" rel="noopener" href="'+esc(m)+'">'+ic('chat',18)+'واتساب</a></div>'+
+    '<div class="chips2">'+Object.keys(RQA).filter(function(k){return k!='less'||o.cod>0}).map(function(k){return '<button type="button" class="chp'+(RQP==k?' on':'')+'" data-k="'+k+'" aria-pressed="'+(RQP==k)+'" onclick="rqPick(this)">'+RQA[k]+'</button>'}).join('')+'</div>'+
+    '<div class="f" id="rqvw" hidden><label for="rqv">المبلغ الجديد (د.ل)، والحالي '+num(o.cod)+'</label><input id="rqv" type="number" min="0" max="'+o.cod+'" inputmode="decimal" dir="ltr" value="'+(q&&q.a=='less'?+q.v||0:'')+'"></div>'+
+    '<div class="f" id="rqpw" hidden><label for="rqp">رقم الهاتف الصحيح</label><input id="rqp" type="tel" inputmode="tel" dir="ltr" value="'+esc(q&&q.p||o.phone)+'"></div>'+
+    '<div class="f" id="rqnw" hidden><label for="rqn" id="rqnl"></label><input id="rqn" maxlength="300" value="'+esc(q&&q.n||'')+'"></div>'+
+    '<button type="button" class="btn pri big block" id="rqgo" data-id="'+esc(o.id)+'" onclick="rqSend(this.dataset.id)" disabled>إرسال القرار</button>');rqShow()}
+function rqPick(b){RQP=b.dataset.k;[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});rqShow()}
+function rqShow(){var g=function(i){return document.getElementById(i)};g('rqvw').hidden=RQP!='less';g('rqpw').hidden=RQP!='addr';g('rqnw').hidden=!RQP;
+  g('rqnl').textContent=RQP=='addr'?'العنوان الصحيح (اختياري إذا كان الخطأ في الرقم فقط)':RQP=='back'?'ملاحظة (اختياري)':'متى يناسب الزبون؟ (اختياري)';g('rqgo').disabled=!RQP}
+function rqSend(id){var o=findO(id),g=function(i){return document.getElementById(i).value.trim()};if(!o||!isOpenRet(o)){closeSheet();render();toast('تغيّرت حالة الطلب، راجع القائمة');return}
+  var q={a:RQP,f:lt(o,'failed'),t:Date.now(),n:g('rqn')},v=g('rqv'),p=g('rqp');
+  if(q.a=='less'){if(v===''||!(+v>=0)||+v>=o.cod){toast('اكتب مبلغاً أقل من '+num(o.cod));return}q.v=r2(+v)}
+  if(q.a=='addr'){if(!okPhone(p)){toast('رقم الهاتف غير صحيح');return}if(pkey(nd(p))!=pkey(nd(o.phone)))q.p=p;else if(!q.n){toast('اكتب الرقم الصحيح أو العنوان الصحيح');return}}
+  o.rq=q;lg(o,{s:'rq',r:rqPlain(q)});save();closeSheet();HL=id;render();HL='';toast('وصل قرارك إلى المكتب')}
+function rqPlain(q){return RQA[q.a]+(q.a=='less'?' إلى '+num(q.v)+' د.ل':'')+(q.p?'، الرقم '+q.p:'')+(q.n?'، '+q.n:'')}
+/* the office's list. The employee cannot change an amount or an address, so those wait for the admin */
+function rqMay(o){var q=rqOf(o);return U.role=='admin'||(q&&(q.a=='again'||q.a=='back'))}
+function rqOffice(){var l=S.orders.filter(function(o){return isOpenRet(o)&&rqOf(o)});if(!l.length)return '';
+  return '<section class="card rqs"><h2 class="ct">'+ic('store',18)+' قرارات المتاجر ('+l.length+')</h2>'+l.slice(0,20).map(function(o){var q=rqOf(o),w=o.status=='failed',lb=q.a=='back'?(w?'استلمت الراجع':'سُلّم للمتجر'):w&&o.driver?'نفّذ وأعده للمندوب':'نفّذ وأدخله المخزن';
+    return '<div class="urow rqr"><div class="ut"><button type="button" class="lnk" data-id="'+esc(o.id)+'" onclick="showOrder(this.dataset.id)"><span>'+esc(o.cust)+'</span></button><span class="mu"><span class="ltr">'+esc(o.id)+'</span>، '+esc(un(o.store))+(w?'، مع '+esc(un(o.driver)):'، في المكتب')+'</span><b class="rqt">'+rqTxt(o)+'</b></div>'+
+      (rqMay(o)?'<button type="button" class="btn sm pri" data-id="'+esc(o.id)+'" onclick="rqDo(this.dataset.id)">'+lb+'</button>':'<span class="mu">يحتاج المدير</span>')+'</div>'}).join('')+'</section>'}
+function rqDo(id){var o=findO(id),q=o&&rqOf(o);if(!q||!ofc()||!isOpenRet(o)||!rqMay(o)){render();toast('تغيّرت حالة الطلب، راجع القائمة');return}
+  if(q.a=='back'){if(o.status=='failed')atOffice(id);else toStore(id);return}
+  var d=o.status=='failed'?o.driver:'';if(d&&!uph(d))d='';
+  var go=function(){var o=findO(id);if(!o||!isOpenRet(o)||!rqOf(o))return;
+    if(q.a=='less'&&+q.v>=0&&+q.v<o.cod){o.cod=r2(+q.v);lg(o,{s:'edited'})}
+    if(q.a=='addr'){if(q.p&&okPhone(q.p))o.phone=String(q.p);if(q.n)o.addr=String(q.n);lg(o,{s:'edited'})}
+    assign(id,d,1)};
+  ask('تنفيذ قرار المتجر للطلب '+id+': '+rqPlain(q)+'؟ '+(d?'يعود الطلب إلى مهام المندوب '+un(d)+'.':'يدخل الطرد المخزن لتعيين مندوب.')+(d&&overCash(d)?' تنبيه: المندوب تجاوز حد التحصيل.':''),go,'pri','تنفيذ')}
 
 /* ---- order detail sheet ---- */
 function una(u){var n=un(u);return n=='—'?'مندوب':n}
 function tlHtml(o){
   var steps=(o.log&&o.log.length)?o.log:[{s:'created',t:o.ts||0}];
-  var LG={created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قُبل الطلب وأُدخل المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت عمولة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok'],told:['فُتحت رسالة تبليغ الزبون','info'],setdrv:['سُجّل المندوب الذي سلّمه: ','info'],pickup:['استلمه الزبون من المكتب','ok']};
+  var LG={rq:['قرار المتجر: ','info'],created:['تم إنشاء الطلب',''],back:['سُلّم الطرد الملغى للمتجر','ok'],extra:['زيادة التوصيل بسبب الحجم: ','info'],accepted:['قُبل الطلب وأُدخل المخزن','info'],status:['تغيير الحالة إلى: ',''],cancelled:['أُلغي الطلب','bad'],restored:['أُعيد الطلب من الإلغاء','info'],assigned:['عُيّن إلى ','info'],unassigned:['أُعيد إلى الانتظار',''],delivered:['تم التسليم','ok'],edited:['عُدّلت بيانات الطلب',''],comm:['حُدّدت عمولة المكتب',''],failed:['فشل التسليم','bad'],atoffice:['استلم المكتب الراجع من ','warn'],returned:['أُرجع الطلب إلى المتجر','ok'],told:['فُتحت رسالة تبليغ الزبون','info'],setdrv:['سُجّل المندوب الذي سلّمه: ','info'],pickup:['استلمه الزبون من المكتب','ok']};
   return '<ul class="tl">'+steps.map(function(e){var g=Object.prototype.hasOwnProperty.call(LG,e.s)?LG[e.s]:[esc(e.s),''];/* the log comes from stores and drivers too: an unknown step is plain text, never HTML */
-    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'||e.s=='setdrv'?esc(una(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?(e.pk?' (استلمه الزبون من المكتب)':' (من الإدارة)'):'')+(e.s=='status'?esc(ST[e.to]||''):'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'')+
+    var txt=g[0]+(e.s=='assigned'||e.s=='atoffice'||e.s=='setdrv'?esc(una(e.d||o.driver)):'')+(e.s=='created'?' من '+esc(un(o.store)):'')+(e.s=='failed'&&e.r?': '+esc(e.r):'')+((e.s=='delivered'||e.s=='failed')&&e.by=='admin'?(e.pk?' (استلمه الزبون من المكتب)':' (من الإدارة)'):'')+(e.s=='status'?esc(ST[e.to]||''):'')+(e.s=='extra'?(e.v?fm(e.v):'أُلغيت'):'')+(e.s=='cancelled'&&e.r?': '+esc(e.r):'')+(e.s=='rq'?esc(e.r||''):'')+
       (ofc()&&e.by&&e.by!='admin'&&e.by!=o.store&&e.by!=o.driver?' <span class="by">بواسطة '+esc(un(e.by)=='—'?e.by:un(e.by))+'</span>':'');
     return '<li class="'+g[1]+'"><b>'+txt+'</b><span>'+(e.t?fmtT(e.t):esc(o.date||''))+'</span></li>'}).join('')+'</ul>';}
 function showOrder(id){
@@ -1632,7 +1680,7 @@ function showOrder(id){
     (o.note?'<div class="note">ملاحظة: '+esc(o.note)+'</div>':'')+
     '<div class="dl ctc"><div><span>المتجر: '+esc(un(o.store))+'</span><b>'+telA(uph(o.store))+'</b></div>'+(o.driver&&!open?'<div><span>المندوب: '+esc(un(o.driver))+'</span><b>'+telA(uph(o.driver))+'</b></div>':'')+'</div>'+
     '<div class="acts"><a class="btn" href="tel:'+esc(dg(o.phone))+'">'+ic('phone',18)+'اتصال</a><a class="btn" target="_blank" rel="noopener" href="'+esc(wa(o))+'">'+ic('chat',18)+'واتساب</a><a class="btn" target="_blank" rel="noopener" href="'+esc(mapUrl(o))+'">'+ic('pin',18)+'الخريطة</a></div>'+
-    (isR&&o.reason?'<div class="why">سبب الإرجاع: '+esc(o.reason)+'</div>':'')+'<div id="rep"></div>'+act+(canPrint(o)?'<button type="button" class="btn block" style="margin-top:10px" data-id="'+esc(o.id)+'" onclick="printLabel(this.dataset.id)">'+ic('print',18)+'طباعة البوليصة</button>':'')+
+    (isR&&o.reason?'<div class="why">سبب الإرجاع: '+esc(o.reason)+'</div>':'')+rqLine(o)+(RSQ&&!of&&own&&open?'<button type="button" class="btn '+(rqOf(o)?'':'pri ')+'block" data-id="'+esc(o.id)+'" onclick="rqSheet(this.dataset.id)">'+(rqOf(o)?'تغيير القرار':'قرّر ماذا نفعل بالطرد')+'</button>':'')+'<div id="rep"></div>'+act+(canPrint(o)?'<button type="button" class="btn block" style="margin-top:10px" data-id="'+esc(o.id)+'" onclick="printLabel(this.dataset.id)">'+ic('print',18)+'طباعة البوليصة</button>':'')+
     (of&&!done&&!isCancel(o)&&o.status!='request'?'<div class="f"><label for="sa">'+(isR?'إعادة الإرسال إلى':'المندوب')+'</label><select id="sa" data-id="'+esc(o.id)+'" onchange="assign(this.dataset.id,this.value)"><option value="">'+(isR?'اختر مندوباً':'بدون مندوب')+'</option>'+
       drivers.map(function(d){return '<option value="'+esc(d.u)+'"'+(!open&&o.driver==d.u?' selected':'')+'>'+esc(d.name)+(d.ph?'':' (بدون رقم)')+'</option>'}).join('')+'</select></div>':'')+
     (adm&&noDrv(o)&&!o.dp?'<div class="f"><label for="sdv">من سلّم هذا الطلب؟</label><select id="sdv" class="needs" data-id="'+esc(o.id)+'" onchange="setDrv(this.dataset.id,this.value)"><option value="">اختر</option><option value="@office">استلمه الزبون من المكتب</option>'+drivers.map(function(d){return '<option value="'+esc(d.u)+'">'+esc(d.name)+'</option>'}).join('')+'</select></div>':'')+
@@ -1756,7 +1804,7 @@ function finS(){
    '<section class="card">'+empty('wallet',nd?'حسابك مسوّى':'لا توجد طلبات مسلّمة بعد',nd?'استلمت كل مستحقاتك، لا يوجد مبلغ معلّق.':'يظهر هنا المبلغ المستحق لك بعد تسليم أول طلب.')+'</section>')+setlHtml('store',U.u)}
 function heldHtml(){var rt=S.orders.filter(function(o){return o.driver==U.u&&o.status=='failed'});if(!rt.length)return '';
   return '<section class="card ret"><h2 class="ct">رواجع بحوزتك ('+rt.length+')</h2><p class="mu" style="margin-bottom:6px">سلّم هذه الشحنات لمكتب عين الفرس ليؤكد استلامها.</p>'+
-  rt.map(function(o){return '<div class="urow"><span class="code">'+esc(o.id)+'</span><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu">للمتجر '+esc(un(o.store))+(o.reason?' · '+esc(o.reason):'')+'</span></div></div>'}).join('')+'</section>'}
+  rt.map(function(o){return '<div class="urow"><span class="code">'+esc(o.id)+'</span><div class="ut"><b>'+esc(o.cust)+'</b><span class="mu">للمتجر '+esc(un(o.store))+(o.reason?' · '+esc(o.reason):'')+'</span>'+rqLine(o)+'</div></div>'}).join('')+'</section>'}
 
 /* ---- views ---- */
 function vLogin(){return '<div class="lhero"><div class="in lh">'+logo(236)+'<h1>شركة عين الفرس</h1></div></div>'+
@@ -1777,7 +1825,7 @@ function vAdmin(){
         (nb&&F=='ret'?'<button type="button" class="btn pri" onclick="backSheet()">'+ic('store',18)+'تسليم الرواجع ('+nb+')</button>':'')+
         (nt&&(!F||F=='out')?'<button type="button" class="btn" onclick="tellSheet()">'+ic('chat',18)+'تبليغ الزبائن ('+nt+')</button>':'')+
         (np&&(!F||F=='pending')?'<button type="button" class="btn" onclick="distSheet()">'+ic('users',18)+'توزيع على المندوبين ('+np+')</button>':'')+(F=='late'?lateBtns():'');
-    return '<div class="pg pgo"><h1>الطلبات</h1></div>'+cashCard()+
+    return '<div class="pg pgo"><h1>الطلبات</h1></div>'+cashCard()+rqOffice()+
     '<div class="qa"><button type="button" class="btn pri" onclick="adminOrderSheet()">'+ic('plus',20)+'طلب جديد</button><button type="button" class="btn" onclick="scanSheet()">'+ic('scan',20)+'مسح الباركود</button><button type="button" class="btn" onclick="printSheet(\'labels\')">'+ic('print',20)+'طباعة البوالص</button><button type="button" class="btn" onclick="printSheet(\'driver\')">'+ic('list',20)+'كشف المندوب</button></div>'+
     '<div class="tools"><div class="sr sr3">'+search()+stoFilter()+drvFilter()+cmpBtn()+'</div>'+chips(S.orders.filter(inFl))+(wt?'<div class="wait">'+wt+'</div>':'')+'</div><div id="ol">'+listHtml()+'</div>'}
   if(T=='fin'){
@@ -1883,10 +1931,10 @@ function nsHtml(){var by={},l=S.orders.filter(sDue);l.forEach(function(o){(by[o.
     '<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>'}
 function vStore(){
   if(T=='fin')return pg('المالية','كشف '+pl(S.period))+finS();
-  if(T=='mine'){var base=S.orders.filter(function(o){return o.store==U.u});return pg('طلباتي')+'<div class="tools">'+chips(base)+search()+'<div class="row"><button type="button" class="btn sm" onclick="printSheet(\'labels\')">'+ic('print',16)+'طباعة البوالص</button><button type="button" class="btn sm" onclick="scanSheet()">'+ic('scan',16)+'مسح الباركود</button></div></div><div id="ol">'+listHtml()+'</div>'}
+  if(T=='mine'){var base=S.orders.filter(function(o){return o.store==U.u});return pg('طلباتي')+rqStore()+'<div class="tools">'+chips(base)+search()+'<div class="row"><button type="button" class="btn sm" onclick="printSheet(\'labels\')">'+ic('print',16)+'طباعة البوالص</button><button type="button" class="btn sm" onclick="scanSheet()">'+ic('scan',16)+'مسح الباركود</button></div></div><div id="ol">'+listHtml()+'</div>'}
   var z0=S.zones[0]||{fee:0},seen={},names=[];
   S.orders.forEach(function(o){if(o.store==U.u&&!seen[o.cust]){seen[o.cust]=1;names.push(o.cust)}});
-  return pg('طلب جديد','كود التتبع القادم <span class="code">AF-'+S.next+'</span>')+
+  return pg('طلب جديد','كود التتبع القادم <span class="code">AF-'+S.next+'</span>')+rqStore()+
   '<form class="card" style="display:grid;gap:16px" onsubmit="event.preventDefault();addOrder()">'+
   '<div><h2 class="ct">بيانات الزبون</h2><div class="g2"><div class="f"><label for="cn">اسم الزبون</label><input id="cn" list="cl" autocomplete="off" oninput="cust(this.value)"><datalist id="cl">'+names.map(function(n){return '<option value="'+esc(n)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="cp">رقم الهاتف</label><input id="cp" type="tel" dir="ltr" inputmode="tel" autocomplete="off" oninput="repShow(this.value)"></div></div><div id="rep" aria-live="polite"></div></div>'+
   '<div><h2 class="ct">العنوان</h2><div style="display:grid;gap:12px"><div class="f"><label for="ca">العنوان بالتفصيل</label><textarea id="ca" rows="2"></textarea></div><div class="f"><label for="cm">رابط الموقع على الخريطة (اختياري)</label><input id="cm" type="url" dir="ltr" placeholder="https://maps.google.com/..."></div><div class="f"><label for="cno">ملاحظات للمندوب (اختياري)</label><input id="cno" placeholder="مثال: اتصل قبل الوصول"></div></div></div>'+
@@ -1898,7 +1946,7 @@ function vStore(){
 function tk(o){
   return '<article class="card tk"><div class="oc-h"><span class="code">'+esc(o.id)+'</span><span class="chip">'+ic('pin',14)+esc(znm(o))+'</span></div>'+(isLate(o)?'<div class="why late">هذا الطلب معك منذ '+daysT(withDays(o))+'. سلّمه أو سجّل فشل التسليم.</div>':'')+
   '<div class="tk-n">'+esc(o.cust)+'</div>'+
-  (adr(o)?'<div class="tk-a">'+ic('pin',17)+'<span>'+esc(adr(o))+'</span></div>':'')+(o.note?'<div class="note">ملاحظة: '+esc(o.note)+'</div>':'')+
+  (adr(o)?'<div class="tk-a">'+ic('pin',17)+'<span>'+esc(adr(o))+'</span></div>':'')+(o.note?'<div class="note">ملاحظة: '+esc(o.note)+'</div>':'')+rqLine(o)+
   '<div class="ph"><span class="ltr">'+esc(o.phone)+'</span><button type="button" class="btn sm ghost" data-t="'+esc(o.phone)+'" onclick="copyTxt(this.dataset.t,\'تم نسخ الرقم\')">'+ic('copy',16)+'نسخ</button></div>'+
   '<div class="amts"><div><span>القيمة</span><b>'+(o.cod>0?fm(o.cod):'بدون تحصيل')+'</b></div><div><span>أجرتي</span><b>'+(hasC(o)?fm(o.drv):'لم تُحدد')+'</b></div></div>'+
   (needTell(o)?tellHtml(o):'')+
@@ -2038,7 +2086,7 @@ function enter(fu){RESTORED=TRY?0:1;TRY=0;BOOT='load';render();var name=String(f
     try{var st=localStorage.getItem('af_t');if(TABS[U.role].some(function(q){return q[0]==st}))T=st}catch(e){}
     Q='';F='';attach()})
   .catch(function(e){var c=e&&e.code;dbg(e);if(c=='af/heal'){LERR=HEAL_MSG;RESTORED=0;if(FA)FA.signOut();return}if(c=='af/off'||c=='permission-denied')kick();else{BOOT='err';render()}})}
-function attach(){detach();trkProbe();var r=U.role,me=U.u,C=function(n){return DB.collection(n)},q=C('orders').where('ar','==','');
+function attach(){detach();trkProbe();rqProbe();var r=U.role,me=U.u,C=function(n){return DB.collection(n)},q=C('orders').where('ar','==','');
   if(r=='store')q=C('orders').where('store','==',me).where('ar','==','');
   if(r=='driver')q=C('orders').where('driver','==',me).where('ar','==','');
   /* stores and drivers also see their finished orders of the month */

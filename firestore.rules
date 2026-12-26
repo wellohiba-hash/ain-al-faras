@@ -60,6 +60,12 @@ service cloud.firestore {
         || (request.resource.data.zone != resource.data.zone && request.resource.data.get('comm', null) == null && request.resource.data.get('drv', null) == null);
     }
 
+    function rqOk(q) {
+      return q is map && q.keys().hasOnly(['a','f','t','n','v','p']) && q.a in ['again','less','addr','back'] && q.f is number && q.t is number
+        && q.n is string && q.n.size() <= 300 && q.get('p', '') is string && q.get('p', '').size() <= 40
+        && q.get('v', 0) is number && q.get('v', 0) >= 0 && q.get('v', 0) <= resource.data.cod;
+    }
+
     function was() { return resource.data.status; }
     function roleOf(u) { return get(/databases/$(database)/documents/users/$(u)).data.role; }
     // the warehouse employee's steps: accept a request, give a parcel to a driver or take it back, receive a return,
@@ -152,6 +158,9 @@ service cloud.firestore {
         // store confirms it received a returned parcel from the office (returns carry no fee or commission)
         || (isStore() && resource.data.store == me() && resource.data.status == 'atoffice' && request.resource.data.status == 'returned'
             && logKept() && changed().hasOnly(['status','log']))
+        // delivery failed: the store says what to do next (rq). It changes nothing else on the order; the office carries it out
+        || (isStore() && resource.data.store == me() && resource.data.status in ['failed','atoffice'] && request.resource.data.status == resource.data.status
+            && changed().hasOnly(['rq','log']) && logKept() && rqOk(d().rq))
         // store confirms it received a cancelled parcel back from the company
         || (isStore() && resource.data.store == me() && resource.data.status == 'cancelled' && request.resource.data.status == 'cancelled'
             && request.resource.data.back is number && logKept() && changed().hasOnly(['back','log']))
