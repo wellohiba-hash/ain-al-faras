@@ -58,7 +58,10 @@ async function login(page, u, p) {
   await page.click('.lform button[type=submit]');
   await page.waitForTimeout(900);
 }
-const F = (page) => page.evaluate(() => ({ docs: window.__fake.DBS, writes: window.__fake.writes }));
+// the database as the admin's app understands it: a sealed commission is opened (seal-flow.js checks what is really stored)
+const F = (page) => page.evaluate(() => { const docs = Object.assign({}, window.__fake.DBS), k = (docs['meta/key'] || {}).k;
+  if (k) { const k0 = FK.k, n0 = FK.n, x0 = XC, m0 = Object.assign({}, XM); FK.k = k; XC = {}; Object.keys(docs).forEach(p => { if (p.startsWith('orders/')) docs[p] = opn(JSON.parse(JSON.stringify(docs[p]))); }); FK.k = k0; FK.n = n0; XC = x0; XM = m0; }
+  return { docs, writes: window.__fake.writes }; });
 async function tab(page, label) { await page.click('nav.nav button:has-text("' + label + '")'); await page.waitForTimeout(200); }
 
 (async () => {
@@ -470,7 +473,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     await p.click('.ocm .lnk'); check('S18b the order opens from the short list', await p.locator('.sheet .code').count() === 1); await p.evaluate(() => closeSheet());
     await p.reload(); await login(p, 'admin', 'secret123').catch(() => {}); check('S18c the choice is remembered', await p.locator('.ocm').count() > 0);
     await tab(p, 'المستخدمون'); check('S18d delete is not in the list, it is inside edit', await p.locator('.udel').count() === 0); await p.evaluate(() => renameSheet('store1')); check('S18e', await p.locator('.sheet .udel').count() === 1); await p.evaluate(() => closeSheet());
-    const n = d && (await F(p)).writes.length; await p.waitForTimeout(400); check('S17e it settles, no endless writing', (await F(p)).writes.length === n && p.errs.length === 0, p.errs);
+    await p.waitForTimeout(3200); const n = d && (await F(p)).writes.length; await p.waitForTimeout(400); check('S17e it settles, no endless writing', (await F(p)).writes.length === n && p.errs.length === 0, p.errs);
     await a.ctx.close();
     // the new page before the new rules are published: everything goes on as before
     const b = await newPage(browser, baseSeed({ docs: { 'meta/config': cfg(zs()) } })), q = b.page; await q.evaluate(() => { window.__fake.opts.noOc = true; }); await login(q, 'admin', 'secret123');

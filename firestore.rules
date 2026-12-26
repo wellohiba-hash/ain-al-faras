@@ -117,6 +117,13 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // the key that opens the office commission stored inside each order (orders.x). A store reads its own orders, so the commission in them is
+    // encrypted, and stores and employees cannot read this key. The admin's app makes it once; it can never be changed or deleted from an app.
+    match /meta/key {
+      allow get: if isAdmin() || isDriver();
+      allow create: if isAdmin() && d().k is string && d().k.size() == 64;
+    }
+
     match /meta/counter {
       allow read: if ok();
       allow create, delete: if isAdmin();

@@ -6,6 +6,7 @@
   var SENT = { __del: true };
   var opts = { oldRules: false };
   if (window.__SEED && window.__SEED.tell) window.__tell = 1; // customer messages are off by default
+  if (window.__SEED && window.__SEED.noKey) opts.noKey = true;
   window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [], reads: {}, readTotal: 0 };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   Object.keys(SEED.docs || {}).forEach(function (p) { DBS[p] = clone(SEED.docs[p]); });
@@ -26,12 +27,15 @@
     return path === 'users/admin' && data && data.role === 'admin' && data.uid === u.uid;
   }
   function canRead(p) { p = String(p || ''); if (p === 'track') return false; if (p.indexOf('track/') === 0) return !opts.noTrack && !opts.oldRules; if (p.indexOf('backups') === 0) return isAdmin();
+    // the key of the sealed commissions: the admin and the drivers only
+    if (p === 'meta/key') return !opts.oldRules && !opts.noKey && ok() && /^(admin|driver)$/.test(profile(cur()).role);
     if (p === 'meta/oc') return !opts.oldRules && !opts.noOc && isAdmin();
     if (p.split('/')[0] === 'users') return isAdmin() || isStaff() || (ok() && p === 'users/' + me(cur().email));
     var mp = /^pod\/(.+)$/.exec(p); if (mp) { if (isAdmin()) return true; var pr = ok() && profile(cur()), o = DBS['orders/' + mp[1]]; return !!(pr && o && ((pr.role === 'store' && o.store === me(cur().email)) || (pr.role === 'driver' && o.driver === me(cur().email)))); }
     return ok(); }
   function canWrite(path, data, kind) {
     if (opts.noOc && path === 'meta/oc') return false;
+    if (path === 'meta/key') return !opts.oldRules && !opts.noKey && isAdmin() && kind === 'set' && !DBS[path] && String(data.k).length === 64;
     // the customer's tracking page: must match the order as it is after this save
     var mt = /^track\/(.+)$/.exec(path);
     if (mt) { if (opts.noTrack || opts.oldRules) return false; if (isAdmin()) return true; if (!ok() || kind === 'delete') return false;
@@ -158,6 +162,7 @@
     var name = this.name, rows = Object.keys(DBS).filter(function (p) { return p.indexOf(name + '/') === 0 && p.split('/').length === 2; })
       .map(function (p) { return { id: p.split('/')[1], data: DBS[p] }; });
     this.cons.forEach(function (c) { rows = rows.filter(function (r) { var x = r.data[c[0]], v = c[2];
+      if (/[<>]/.test(c[1]) && typeof x !== typeof v) return false; // as on the server: a range only matches values of the same type
       switch (c[1]) { case '<': return x !== undefined && x < v; case '<=': return x !== undefined && x <= v; case '>': return x !== undefined && x > v; case '>=': return x !== undefined && x >= v; case 'in': return v.indexOf(x) >= 0; default: return x === v; } }); });
     if (this.ord) { var f = this.ord[0], s = this.ord[1] === 'desc' ? -1 : 1;
       rows.sort(function (a, b) { var x = a.data[f], y = b.data[f]; return (x > y ? 1 : x < y ? -1 : 0) * s; }); }

@@ -36,6 +36,8 @@ try {
   run('office-flow.js', [localPath]);
   console.log('== cloud (offline Firebase stand-in) ==');
   run('cloud-flow.js', [path.join(root, 'index.html')]);
+  console.log('== sealed commission of each order ==');
+  run('seal-flow.js', [path.join(root, 'index.html')]);
   console.log('\nALL SUITES PASSED');
 } finally {
   fs.unlinkSync(localPath);
