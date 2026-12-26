@@ -183,7 +183,8 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:36px;backgroun
 .tell{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .tell .btn{min-height:44px}
 .sr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,146px);gap:8px}
-.sr3{grid-template-columns:minmax(0,1fr) 128px 46px}
+/* phone: search and the compact switch, then the store and driver filters under them */
+.sr3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 46px;grid-template-areas:"q q c" "s d d"}.sr3>:nth-child(1){grid-area:q}.sr3>:nth-child(2){grid-area:s}.sr3>:nth-child(3){grid-area:d}.sr3>:nth-child(4){grid-area:c}
 .sr select{font-size:14px;padding-inline:12px 32px}
 
 /* prices: the list comes first and the office commission tool last; groups that open on demand, a search across them, and a save button that appears when a price is edited */
@@ -410,7 +411,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
   .in{max-width:1200px}
   .qa{display:flex}.qa .btn{flex-direction:row;gap:8px;min-height:44px;padding:0 18px;font-size:14px}
   .wait .btn{flex:0 0 auto;padding:0 18px}
-  .sr{grid-template-columns:minmax(0,1fr) 220px}.sr3{grid-template-columns:minmax(0,1fr) 220px 46px}
+  .sr{grid-template-columns:minmax(0,1fr) 220px}.sr3{grid-template-columns:minmax(0,1fr) 200px 200px 46px;grid-template-areas:"q s d c"}
   form.card:not(.lform),#bulk{max-width:820px}
   #bulk .btn.block{width:auto;min-width:220px}
   .me-t b{max-width:220px}
@@ -474,7 +475,7 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
-var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261226.0227';
+var CFG={"apiKey": "AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI", "authDomain": "ain-al-faras.firebaseapp.com", "projectId": "ain-al-faras", "storageBucket": "ain-al-faras.firebasestorage.app", "messagingSenderId": "415713701868", "appId": "1:415713701868:web:0a76496b7295804ed5dac9"},VER='261226.1745';
 var CLOUD=!!CFG,K='af_v1',U=null,T='',S,Q='',F='',HL='',ENTER=0,SH=null;
 var ST={request:'طلب شحن',pending:'في المخزن',out:'مع المندوب',delivered:'تم التسليم',failed:'فشل التسليم',atoffice:'راجع في المكتب',returned:'أُرجع للمتجر',cancelled:'ملغي'};
 var RK={request:0,pending:1,failed:2,atoffice:3,out:4,delivered:5,returned:6,cancelled:7};
@@ -740,7 +741,7 @@ function login(){var u=document.getElementById('lu').value.trim(),p=document.get
   U=x;autoClose();try{localStorage.setItem('af_u',x.u)}catch(e){}
   T=home(x.role);Q='';F='';ENTER=1;render();window.scrollTo(0,0)}
 function out(){closeSheet();if(CLOUD){try{localStorage.removeItem('af_t')}catch(e){}FA.signOut();return}U=null;try{localStorage.removeItem('af_u');localStorage.removeItem('af_t')}catch(e){}render()}
-function tab(t){T=t;Q='';F='';DF='';AV='';SF='';LIM=100;ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
+function tab(t){T=t;Q='';F='';DF='';PF='';AV='';SF='';LIM=100;ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
 function setF(k){F=k;render()}
 function addOrder(){var f=function(i){return document.getElementById(i).value.trim()};
   newOrder(U.u,{cust:f('cn'),phone:f('cp'),addr:f('ca'),map:f('cm'),note:f('cno'),zone:f('cz'),cod:f('cc')})}
@@ -858,7 +859,7 @@ function distGo(force){var cd=JSON.parse(JSON.stringify(S.cd||{})),jobs=[],over=
 function lateUrl(d){var l=S.orders.filter(function(o){return o.driver==d&&isLate(o)}).sort(function(a,b){return withDays(b)-withDays(a)}),g=[],m={};
   l.slice(0,80).forEach(function(o){var n=withDays(o);if(!m[n]){m[n]=[];g.push(n)}m[n].push(o.id.slice(3))});
   return 'https://wa.me/218'+pkey(uph(d))+'?text='+encodeURIComponent('السلام عليكم '+un(d)+'،\nلديك '+l.length+' طلب متأخر لم يُسجَّل تسليمه:\n'+g.map(function(n){return 'منذ '+daysT(n)+': '+m[n].join(', ')}).join('\n')+(l.length>80?'\nوغيرها':'')+'\nسجّل ما تم تسليمه في التطبيق، وأعد الباقي إلى المكتب.')}
-function lateBtns(){var m={},a=[];S.orders.forEach(function(o){if(isLate(o)&&uph(o.driver)&&(!DF||o.driver==DF)){if(!m[o.driver])a.push(o.driver);m[o.driver]=(m[o.driver]||0)+1}});
+function lateBtns(){var m={},a=[];S.orders.forEach(function(o){if(isLate(o)&&uph(o.driver)&&inFl(o)){if(!m[o.driver])a.push(o.driver);m[o.driver]=(m[o.driver]||0)+1}});
   return a.map(function(d){return '<a class="btn" target="_blank" rel="noopener" href="'+esc(lateUrl(d))+'">'+ic('chat',18)+'تذكير '+esc(un(d))+' ('+m[d]+')</a>'}).join('')}
 
 /* ---- customer tracking link: t.html#<tk>. track/<tk> holds only the order code, its state, the city and the driver's name and phone.
@@ -1246,8 +1247,11 @@ function chgPw(){var a=document.getElementById('pw0').value,b=document.getElemen
 function adr(o){var a=String(o.addr||'').trim(),n=normAr(a);return n==normAr(znm(o))||n==normAr(ocity(o))?'':a}
 function normAr(v){return String(v==null?'':v).toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function ocity(o){var z=S.zones.filter(function(q){return q.id==o.zone})[0];return z?zcity(z):(o.zname||'')}
-var DF='',AV='',SF='',LIM=100;
-function match(o){var q=normAr(Q);if(ofc()){if(T=='arch'?!(AV=='dl'?o.status=='delivered':AV=='ns'?(sDue(o)&&(!SF||o.store==SF)):doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false}return (!F||(F=='ret'?backWait(o):F=='late'?isLate(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
+var DF='',PF='',AV='',SF='',LIM=100;
+function match(o){var q=normAr(Q);if(ofc()){if(T=='arch'?!(AV=='dl'?o.status=='delivered':AV=='ns'?(sDue(o)&&(!SF||o.store==SF)):doneRet(o)):(archived(o)||(DF&&o.driver!=DF)))return false;if(PF&&AV!='ns'&&o.store!=PF)return false}return (!F||(F=='ret'?backWait(o):F=='late'?isLate(o):o.status==F))&&(!q||normAr(o.id+' '+o.cust+' '+o.phone+' '+ocity(o)+' '+znm(o)).indexOf(q)>=0)}
+/* one store's orders: on the orders screen, and in the archive's delivered and returned lists */
+function stoFilter(){return '<select id="fst" aria-label="فلترة حسب المتجر" onchange="PF=this.value;LIM=100;render()"><option value="">كل المتاجر</option>'+S.users.filter(function(u){return u.role=='store'}).concat(gone('store')).map(function(d){return '<option value="'+esc(d.u)+'"'+(PF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>'}
+function inFl(o){return (!DF||o.driver==DF)&&(!PF||o.store==PF)}
 function drvFilter(){return '<select aria-label="فلترة حسب المندوب" onchange="DF=this.value;render()"><option value="">كل المندوبين</option>'+S.users.filter(function(u){return u.role=='driver'}).map(function(d){return '<option value="'+esc(d.u)+'"'+(DF==d.u?' selected':'')+'>'+esc(d.name)+'</option>'}).join('')+'</select>'}
 function refList(){var el=document.getElementById('ol');if(el)el.innerHTML=listHtml()}
 
@@ -1723,7 +1727,7 @@ function vAdmin(){
         (np&&(!F||F=='pending')?'<button type="button" class="btn" onclick="distSheet()">'+ic('users',18)+'توزيع على المندوبين ('+np+')</button>':'')+(F=='late'?lateBtns():'');
     return '<div class="pg pgo"><h1>الطلبات</h1></div>'+cashCard()+
     '<div class="qa"><button type="button" class="btn pri" onclick="adminOrderSheet()">'+ic('plus',20)+'طلب جديد</button><button type="button" class="btn" onclick="scanSheet()">'+ic('scan',20)+'مسح الباركود</button><button type="button" class="btn" onclick="printSheet(\'labels\')">'+ic('print',20)+'طباعة البوالص</button><button type="button" class="btn" onclick="printSheet(\'driver\')">'+ic('list',20)+'كشف المندوب</button></div>'+
-    '<div class="tools"><div class="sr sr3">'+search()+drvFilter()+cmpBtn()+'</div>'+chips(S.orders)+(wt?'<div class="wait">'+wt+'</div>':'')+'</div><div id="ol">'+listHtml()+'</div>'}
+    '<div class="tools"><div class="sr sr3">'+search()+stoFilter()+drvFilter()+cmpBtn()+'</div>'+chips(S.orders.filter(inFl))+(wt?'<div class="wait">'+wt+'</div>':'')+'</div><div id="ol">'+listHtml()+'</div>'}
   if(T=='fin'){
     var dl=S.orders.filter(function(o){return o.status=='delivered'}),rt=S.orders.filter(function(o){return o.status=='returned'}),zr={},
         dr=S.users.filter(function(u){return u.role=='driver'}).concat(gone('driver')),st=S.users.filter(function(u){return u.role=='store'}).concat(gone('store'));
@@ -1764,7 +1768,7 @@ function vAdmin(){
         return '<article class="card zc zr" data-n="'+esc(normAr(z.name+' '+zcity(z)))+'"><div class="zc-h"><b>'+esc(z.name)+'</b><button type="button" class="lnk oc'+(z.oc!=null?' fx':'')+'" data-id="'+esc(z.id)+'" onclick="ocSheet(this.dataset.id)">'+(z.oc!=null?'عمولة المكتب '+num(z.oc)+' د.ل':'حدّد عمولة المكتب')+'</button></div><div class="zc-f"><input id="z'+esc(z.id)+'" type="number" min="1" inputmode="decimal" value="'+z.fee+'" data-v="'+z.fee+'" oninput="this.closest(\'.zr\').classList.toggle(\'ed\',this.value!==this.dataset.v)" aria-label="سعر '+esc(z.name)+' بالدينار"><button type="button" class="btn sm pri sv" data-id="'+esc(z.id)+'" onclick="saveZone(this.dataset.id)">حفظ</button><button type="button" class="btn sm icon ghost del" aria-label="حذف '+esc(z.name)+'" data-id="'+esc(z.id)+'" onclick="delZone(this.dataset.id)">'+ic('trash',17)+'</button></div></article>'}).join('')+'</div></details>'}).join('')+'<p class="mu" id="zno" hidden>لا توجد منطقة بهذا الاسم. يمكنك إضافتها من الأسفل.</p></div>'+
     '<section class="card"><h2 class="ct">إضافة منطقة أو مدينة</h2><div class="g2"><div class="f"><label for="zn">الاسم</label><input id="zn" placeholder="مثال: جنزور أو طريق المطار"></div><div class="f"><label for="zcy">تابعة لمدينة (اختياري)</label><input id="zcy" list="zcl" placeholder="فارغ = مدينة مستقلة"><datalist id="zcl">'+cityList().map(function(k){return '<option value="'+esc(k)+'"></option>'}).join('')+'</datalist></div><div class="f"><label for="zf">سعر التوصيل (د.ل)</label><input id="zf" type="number" min="1" inputmode="decimal"></div></div><button type="button" class="btn pri block" style="margin-top:14px" onclick="addZone()">'+ic('plus',18)+'إضافة</button></section>'+bulkHtml()}
   var back='<button type="button" class="btn sm ghost" style="margin-bottom:6px;width:auto;display:inline-flex" onclick="openArch(\'\')"><span style="display:inline-flex;transform:scaleX(-1)">'+ic('chev',16)+'</span>رجوع للأرشيف</button>';
-  if(AV=='dl'||AV=='ret')return back+pg(AV=='dl'?'الطلبات المسلّمة':'الرواجع',AV=='dl'?'جميع الطلبات المسلّمة للزبائن هذا الشهر':'الرواجع والطلبات الملغاة التي أُعيدت للمتاجر هذا الشهر')+'<div class="tools">'+search()+'</div><div id="ol">'+listHtml()+'</div>';
+  if(AV=='dl'||AV=='ret')return back+pg(AV=='dl'?'الطلبات المسلّمة':'الرواجع',AV=='dl'?'جميع الطلبات المسلّمة للزبائن هذا الشهر':'الرواجع والطلبات الملغاة التي أُعيدت للمتاجر هذا الشهر')+'<div class="tools"><div class="sr">'+search()+stoFilter()+'</div></div><div id="ol">'+listHtml()+'</div>';
   if(AV=='ns')return back+pg('بدون تسوية مع المتجر','طلبات سُلّمت للزبائن ولم تُسدَّد مبالغها للمتجر بعد')+nsHtml();
   if(AV=='old')return '<button type="button" class="btn sm ghost" style="margin-bottom:10px" onclick="openArch(\'rep\')">'+ic('chev',16)+'تقارير الأشهر</button>'+pg('طلبات '+esc(pl(OM)),'شهر مغلق، للاطلاع فقط')+oldHtml();
   if(AV=='rep')return back+pg('تقارير الأشهر','تقرير كل شهر مغلق')+(CLOUD&&S.archive.length?'<section class="card"><div class="f" style="margin:0"><label for="ofc">ابحث بكود الطلب في كل الأشهر</label><div class="zc-f"><input id="ofc" dir="ltr" placeholder="AF-1001" autocomplete="off" onkeydown="if(event.key==\'Enter\')oldFind()"><button type="button" class="btn sm pri" onclick="oldFind()">بحث</button></div></div></section>':'')+(S.archive.length?S.archive.map(function(a){
@@ -1813,7 +1817,7 @@ function oldShow(o){var dl=o.status=='delivered',ps=o.sph||uph(o.store),pd=o.dri
 function oldFind(){var v=document.getElementById('ofc').value,id=bcNorm(v);if(!id){toast('اكتب كود الطلب، مثل AF-1001');return}
   if(findO(id)){showOrder(id);return}
   DB.doc('orders/'+id).get().then(function(d){if(!d.exists){toast('الطلب '+id+' غير موجود');return}var o=d.data();if(!o.ar||o.ar=='d')needDone(function(){showOrder(id)});else oldShow(opn(o))},function(e){toast('تعذّر البحث: '+fbErr(e))})}
-function openArch(v){AV=v;Q='';SF='';LIM=100;render();window.scrollTo(0,0)}
+function openArch(v){AV=v;Q='';SF='';PF='';LIM=100;render();window.scrollTo(0,0)}
 /* from المالية: straight to one store's delivered orders that are not settled yet */
 function goNs(u){tab('arch');AV='ns';SF=u||'';render()}
 /* delivered, not yet settled with the store: one row per store (amount and a settle button), then the orders */

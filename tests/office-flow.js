@@ -72,6 +72,14 @@ const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== un
   await p.evaluate(() => printSetl(S.setl[0].k)); 
   check('O24 a settlement sheet carries the company name and phone', await p.evaluate(() => { const t = document.querySelector('#prt .lb-h').textContent; return t.includes('شركة عين الفرس') && t.includes('0910022099'); }));
   await p.setViewportSize({ width: 390, height: 844 });
+  // the store filter
+  const pf = await p.evaluate(() => { const keep = S.orders.slice(), o = findO('AF-1003'); const c = (id, x) => Object.assign(JSON.parse(JSON.stringify(o)), { id }, x);
+    S.orders.push(c('AF-1901', { store: 'store2', status: 'pending', driver: '' }), c('AF-1902', { store: 'store2', status: 'out', driver: 'driver1' })); T = 'orders'; F = ''; render();
+    const ids = () => [...document.querySelectorAll('#ol .oc')].map(e => e.dataset.oid).sort().join(), sel = document.getElementById('fst'), r = {};
+    sel.value = 'store2'; sel.onchange(); r.store = ids(); r.count = document.querySelector('.chips .chp b').textContent;
+    DF = 'driver1'; render(); r.both = ids(); r.kept = document.getElementById('fst').value; tab('orders'); r.reset = PF === '' && DF === '';
+    r.wide = document.documentElement.scrollWidth <= innerWidth; tab('arch'); openArch('dl'); r.arch = !!document.getElementById('fst'); PF = 'store2'; render(); r.archN = document.querySelectorAll('#ol .oc').length; tab('orders'); S.orders = keep; render(); return r; });
+  check('O25 the store filter lists one store, updates the counts, works with the driver filter and in the archive', pf.store === 'AF-1901,AF-1902' && pf.count === '2' && pf.both === 'AF-1902' && pf.kept === 'store2' && pf.reset && pf.wide && pf.arch && pf.archN === 0, pf);
   // deleting an account: open work stops it, finished orders do not
   await p.evaluate(() => { delUser('driver1'); });
   check('O15 a driver who still holds parcels cannot be deleted, and the order is named', await p.locator('#ay').count() === 0 && await p.evaluate(() => !!usr('driver1') && document.body.innerText.includes('AF-1003')));
