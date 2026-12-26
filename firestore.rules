@@ -164,6 +164,13 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isStore() && resource.data.store == me() && resource.data.status == 'request');
     }
 
+    // a customer's record: how many orders this phone received and how many it did not. Two numbers only: no name, no store, no order.
+    // A store or an employee asks for one phone at a time; only the admin's app can list or write them.
+    match /cust/{phone} {
+      allow get: if isAdmin() || isStore() || isStaff();
+      allow list, write: if isAdmin();
+    }
+
     match /setl/{id} {
       allow read: if isAdmin() || (ok() && resource.data.u == me());
       allow write: if isAdmin();

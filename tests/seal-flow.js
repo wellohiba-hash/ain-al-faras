@@ -113,7 +113,7 @@ const carry = d => { const s = seed([]); s.docs = d; return s; }; // the same da
   job(async () => { // many old orders
     const l = []; for (let i = 1; i <= 450; i++) l.push(O(i, { comm: i % 15, drv: 15 - i % 15, ar: i % 3 ? '2026-10' : '', status: 'delivered', driver: 'driver1' })); const p = await open(b, seed(l), 'admin'); await p.waitForTimeout(3500);
     const d = await raw(p), left = l.filter(o => !sealed(d['orders/' + o.id])).length, wrong = await p.evaluate(() => Object.keys(window.__fake.DBS).filter(k => /^orders/.test(k)).filter(k => { const o = opn(Object.assign({}, window.__fake.DBS[k])), i = +o.id.slice(3); return o.comm !== i % 15 || o.drv !== 15 - i % 15; }).length);
-    const w = await p.evaluate(() => window.__fake.writes.filter(x => /orders/.test(x)).length); check('X50 450 old orders: all sealed, one write each (and one for the names on the 150 open ones), no amount changed', left === 0 && wrong === 0 && w === 600, [left, wrong, w]);
+    const w = await p.evaluate(() => window.__fake.writes.filter(x => /orders/.test(x)).length); check('X50 450 old orders: all sealed, one write each (and on the 150 open ones one for the names and one for the customer record), no amount changed', left === 0 && wrong === 0 && w === 750, [left, wrong, w]);
   });
 
   await Promise.all(jobs); await b.close();

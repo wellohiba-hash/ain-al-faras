@@ -7,6 +7,7 @@
   var opts = { oldRules: false };
   if (window.__SEED && window.__SEED.tell) window.__tell = 1; // customer messages are off by default
   if (window.__SEED && window.__SEED.noKey) opts.noKey = true;
+  if (window.__SEED && window.__SEED.noCust) opts.noCust = true;
   window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [], reads: {}, readTotal: 0 };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   Object.keys(SEED.docs || {}).forEach(function (p) { DBS[p] = clone(SEED.docs[p]); });
@@ -29,12 +30,14 @@
   function canRead(p) { p = String(p || ''); if (p === 'track') return false; if (p.indexOf('track/') === 0) return !opts.noTrack && !opts.oldRules; if (p.indexOf('backups') === 0) return isAdmin();
     // the key of the sealed commissions: the admin and the drivers only
     if (p === 'meta/key') return !opts.oldRules && !opts.noKey && ok() && /^(admin|driver)$/.test(profile(cur()).role);
+    if (p.split('/')[0] === 'cust') return !opts.oldRules && !opts.noCust && ok() && (isAdmin() || (p !== 'cust' && /^(store|staff)$/.test(profile(cur()).role)));
     if (p === 'meta/oc') return !opts.oldRules && !opts.noOc && isAdmin();
     if (p.split('/')[0] === 'users') return isAdmin() || isStaff() || (ok() && p === 'users/' + me(cur().email));
     var mp = /^pod\/(.+)$/.exec(p); if (mp) { if (isAdmin()) return true; var pr = ok() && profile(cur()), o = DBS['orders/' + mp[1]]; return !!(pr && o && ((pr.role === 'store' && o.store === me(cur().email)) || (pr.role === 'driver' && o.driver === me(cur().email)))); }
     return ok(); }
   function canWrite(path, data, kind) {
     if (opts.noOc && path === 'meta/oc') return false;
+    if (path.indexOf('cust/') === 0) return !opts.oldRules && !opts.noCust && isAdmin();
     if (path === 'meta/key') return !opts.oldRules && !opts.noKey && isAdmin() && kind === 'set' && !DBS[path] && String(data.k).length === 64;
     // the customer's tracking page: must match the order as it is after this save
     var mt = /^track\/(.+)$/.exec(path);
