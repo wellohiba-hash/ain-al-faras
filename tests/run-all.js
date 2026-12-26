@@ -38,6 +38,8 @@ try {
   run('cloud-flow.js', [path.join(root, 'index.html')]);
   console.log('== sealed commission of each order ==');
   run('seal-flow.js', [path.join(root, 'index.html')]);
+  console.log('== public page for new stores ==');
+  run('about-flow.js', []);
   console.log('\nALL SUITES PASSED');
 } finally {
   fs.unlinkSync(localPath);
