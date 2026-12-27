@@ -63,6 +63,18 @@ const X = (i, x) => O(i, Object.assign({}, OUT, { status: 'failed', reason: 'ا�
     const s = await open(b, seed(list()), 'store1'); await s.evaluate(() => { NSEEN = {}; S.orders.forEach(o => { NSEEN[o.id] = o.status + '|' + (o.driver || ''); }); const o = findO('AF-6'); o.status = 'failed'; o.reason = 'رفض الاستلام'; notifyCheck(); });
     check('Q16 the store is notified when a delivery fails', (await s.evaluate(() => NLOG.join())).includes('لم يُسلَّم طلبك AF-6'));
   });
+  job(async () => { // «سبب آخر» is typed, for a failure and for cancelling
+    const chip = (p, n) => p.click('.sheet .chp:has-text("' + n + '")');
+    const v = await open(b, seed(list()), 'driver1'); await v.evaluate(() => failSheet('AF-6'));
+    await chip(v, 'سبب آخر'); check('Q18 another reason must be written', await v.locator('#why').isVisible() && await v.locator('#fy').isDisabled());
+    await v.fill('#why', '   '); check('Q19 spaces are not a reason', await v.locator('#fy').isDisabled());
+    await chip(v, 'رفض الاستلام'); check('Q20 a ready reason needs no text', !(await v.locator('#why').isVisible()) && await v.locator('#fy').isEnabled());
+    await chip(v, 'سبب آخر'); await v.fill('#why', 'المقاس <b>غير مناسب'); await v.click('#fy'); await v.waitForTimeout(150); const d = await raw(v), o = d['orders/AF-6'];
+    check('Q21 the typed reason is saved on the order and in its steps', o.status === 'failed' && o.reason === 'المقاس <b>غير مناسب' && o.log[o.log.length - 1].r === o.reason && !v.errs.length, [o, v.errs]);
+    const s = await open(b, carry(d), 'store1'); await s.evaluate(() => showOrder('AF-6')); check('Q22 the store reads it as plain text', (await s.locator('.sheet .why').innerText()).includes('المقاس <b>غير مناسب'));
+    const a = await open(b, carry(d), 'admin'); await a.evaluate(() => cancelSheet('AF-1')); await chip(a, 'سبب آخر'); check('Q23 cancelling asks too', await a.locator('#cy').isDisabled()); await a.fill('#why', 'المتجر أغلق'); await a.click('#cy'); await a.waitForTimeout(150);
+    const c = (await raw(a))['orders/AF-1']; check('Q24 and saves it', c.status === 'cancelled' && c.cr === 'المتجر أغلق' && !a.errs.length, [c, a.errs]);
+  });
   job(async () => { const s = await open(b, seed(list(), { noCust: true }), 'store1'); check('Q17 before the new rules nothing is offered', await s.locator('.rqs').count() === 0 && !s.errs.length, s.errs); });
   await Promise.all(jobs); await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL RESCUE CHECKS PASSED'); process.exit(bad ? 1 : 0);
 })();

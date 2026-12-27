@@ -1016,11 +1016,11 @@ function withDays(o){return o.status=='out'&&o.driver?Math.floor((Date.now()-asg
 function isLate(o){return withDays(o)>=LATE}
 function daysT(n){return n+(n<=10?' أيام':' يوماً')}
 function cancelSheet(id){var o=findO(id);if(!o||!U||U.role!='admin'||!canCancel(o))return;CR='';
-  openSheet(shHead('إلغاء '+esc(o.id))+'<div class="sub">سبب الإلغاء</div><div class="chips2">'+CANCEL_REASONS.map(function(r,i){return '<button type="button" class="chp" data-i="'+i+'" onclick="pickCR(this)">'+r+'</button>'}).join('')+'</div>'+
+  openSheet(shHead('إلغاء '+esc(o.id))+'<div class="sub">سبب الإلغاء</div><div class="chips2">'+CANCEL_REASONS.map(function(r,i){return '<button type="button" class="chp" data-i="'+i+'" onclick="pickCR(this)">'+r+'</button>'}).join('')+'</div>'+whyBox('اكتب سبب الإلغاء')+
   '<p class="mu">الطلب الملغى يخرج من حسابات المندوب والمتجر، ويبقى في السجل ويُؤرشف مع الشهر.'+(o.status=='delivered'?' هذا الطلب مسلّم: إلغاؤه يُزيل مبلغه من الحسابات.':'')+'</p>'+
   '<button type="button" class="btn bad big block" id="cy" data-id="'+esc(o.id)+'" onclick="doCancel(this.dataset.id)" disabled>تأكيد الإلغاء</button>')}
-function pickCR(b){CR=CANCEL_REASONS[+b.dataset.i];[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b)});document.getElementById('cy').disabled=false}
-function doCancel(id){var o=findO(id);if(!o||!CR||!canCancel(o))return;o.prev=o.status;o.status='cancelled';o.cr=CR;lg(o,{s:'cancelled',r:CR});save();closeSheet();HL=id;render();HL='';toast('أُلغي الطلب '+id)}
+function pickCR(b){CR=CANCEL_REASONS[+b.dataset.i];whyPick(b,CR)}
+function doCancel(id){var o=findO(id);var y=whyVal(CR);if(!o||!y||!canCancel(o))return;o.prev=o.status;o.status='cancelled';o.cr=y;lg(o,{s:'cancelled',r:y});save();closeSheet();HL=id;render();HL='';toast('أُلغي الطلب '+id)}
 function restoreOrder(id){var o=findO(id);if(!o||o.status!='cancelled')return;var s=usr(o.driver)?'out':(o.prev=='request'?'request':'pending');
   ask('إعادة الطلب '+id+' '+(s=='out'?'إلى المندوب '+un(o.driver)+' (مع المندوب)':s=='request'?'إلى طلبات الشحن':'إلى المخزن')+'؟',function(){
     var x=findO(id);if(!x||x.status!='cancelled')return;x.status=s;if(s!='out')x.driver='';x.cr='';x.prev='';x.back=0;if(x.pk){delete x.pk;x.comm=null;x.drv=null;autoComm(x)}lg(x,{s:'restored'});save();closeSheet();HL=id;render();HL='';toast('أُعيد الطلب '+id)},'pri','إعادة الطلب')}
@@ -1068,10 +1068,16 @@ function backAll(st){var n=S.orders.filter(function(o){return o.store==st&&backW
   ask('تأكيد أن '+un(st)+' استلم '+n+' طرد (رواجع وملغاة)؟',function(){var c=0,t=Date.now();S.orders.forEach(function(o){if(o.store!=st||!backWait(o))return;
     if(isCancel(o)){o.back=t;lg(o,{s:'back',by:U.u})}else{o.status='returned';lg(o,{s:'returned',by:U.u})}c++});
     save();render();toast('تم تسجيل '+c+' طرد مستلم لـ'+un(st))},'pri','تأكيد التسليم')}
+/* «سبب آخر» opens a box, and what is typed there is the reason that everybody sees; the button waits for it */
+var OTHER='سبب آخر';
+function whyBox(l){return '<div class="f" id="whyw" hidden><label for="why">'+l+'</label><input id="why" maxlength="200" autocomplete="off" oninput="whySet()"></div>'}
+function whyVal(v){if(v!=OTHER)return v;var e=document.getElementById('why');return e?e.value.replace(/\s+/g,' ').trim():''}
+function whySet(){var f=document.getElementById('fy'),c=document.getElementById('cy');if(f)f.disabled=whyVal(FR).length<2;if(c)c.disabled=whyVal(CR).length<2}
+function whyPick(b,v){[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b)});document.getElementById('whyw').hidden=v!=OTHER;whySet();if(v==OTHER)document.getElementById('why').focus()}
 function failSheet(id){FR='';
-  openSheet(shHead('فشل تسليم '+esc(id))+'<div class="sub">اختر سبب الفشل</div><div class="chips2">'+REASONS.map(function(r,i){return '<button type="button" class="chp" data-i="'+i+'" onclick="pickR(this)">'+r+'</button>'}).join('')+'</div><p class="mu">تبقى الشحنة بحوزتك حتى تسلّمها للمكتب.</p><button type="button" class="btn danger big block" id="fy" data-id="'+esc(id)+'" onclick="doFail(this.dataset.id)" disabled>تسجيل الفشل</button>')}
-function pickR(b){FR=REASONS[+b.dataset.i];[].forEach.call(document.querySelectorAll('.sheet .chp'),function(x){x.classList.toggle('on',x===b)});document.getElementById('fy').disabled=false}
-function doFail(id){var o=findO(id);if(!o||!FR||o.status!='out')return;o.status='failed';o.reason=FR;lg(o,{s:'failed',r:FR,by:U.role});save();closeSheet();render();toast('تم تسجيل الفشل، سلّم الشحنة للمكتب')}
+  openSheet(shHead('فشل تسليم '+esc(id))+'<div class="sub">اختر سبب الفشل</div><div class="chips2">'+REASONS.map(function(r,i){return '<button type="button" class="chp" data-i="'+i+'" onclick="pickR(this)">'+r+'</button>'}).join('')+'</div>'+whyBox('اكتب سبب الفشل')+'<p class="mu">تبقى الشحنة بحوزتك حتى تسلّمها للمكتب.</p><button type="button" class="btn danger big block" id="fy" data-id="'+esc(id)+'" onclick="doFail(this.dataset.id)" disabled>تسجيل الفشل</button>')}
+function pickR(b){FR=REASONS[+b.dataset.i];whyPick(b,FR)}
+function doFail(id){var o=findO(id);var y=whyVal(FR);if(!o||!y||o.status!='out')return;o.status='failed';o.reason=y;lg(o,{s:'failed',r:y,by:U.role});save();closeSheet();render();toast('تم تسجيل الفشل، سلّم الشحنة للمكتب')}
 /* cash a driver holds: what he collected on delivered orders not yet settled with the office */
 function held(d){return r2(S.orders.filter(function(o){return o.driver==d&&o.status=='delivered'&&!o.dp}).reduce(function(a,o){return a+(+o.cod||0)},0))}
 /* cash the driver holds on delivered orders that have no commission yet: outside his account, so it is always shown next to it */
