@@ -32,8 +32,8 @@ self.addEventListener('fetch', e => {
   const lib = u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/');
   const font = u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
   if (!same && !lib && !font) return;
-  // The public price page is always read from the network, so nobody is shown an old price.
-  if (same && u.pathname.endsWith('/about.html')) return;
+  // The public price page and the customer's confirmation page always come from the network, so nobody sees an old one.
+  if (same && /\/(about|c)\.html$/.test(u.pathname)) return;
 
   // The page itself: newest copy from the network, saved copy when offline or the network is too slow.
   const appPage = same && (u.pathname.endsWith('/') || u.pathname.endsWith('/index.html'));

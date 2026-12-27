@@ -60,6 +60,17 @@ service cloud.firestore {
         || (request.resource.data.zone != resource.data.zone && request.resource.data.get('comm', null) == null && request.resource.data.get('drv', null) == null);
     }
 
+    // the customer's answer from the link (c.html): nobody signs in, so the order's own secret code (ck) must come with it.
+    // It can set cf and nothing else, at most five times, and only while the order is open. It gives no right to read anything.
+    function custOk() {
+      let c = d().cf;
+      return request.auth == null && resource.data.get('ck', '').matches('[A-Za-z0-9]{20}') && resource.data.ar == ''
+        && was() in ['request','pending','out','failed','atoffice'] && changed().hasOnly(['cf'])
+        && c is map && c.keys().hasOnly(['k','a','w','n','c','t','la','lo']) && c.k == resource.data.ck && c.a in ['ok','no']
+        && c.c is int && c.c <= 5 && c.c == resource.data.get('cf', {}).get('c', 0) + 1 && c.t is int && c.t < 9000000000000
+        && c.w is string && c.w.size() <= 60 && c.n is string && c.n.size() <= 200
+        && c.get('la', 0) is number && c.get('la', 0) >= -90 && c.get('la', 0) <= 90 && c.get('lo', 0) is number && c.get('lo', 0) >= -180 && c.get('lo', 0) <= 180;
+    }
     function rqOk(q) {
       return q is map && q.keys().hasOnly(['a','f','t','n','v','p']) && q.a in ['again','less','addr','back'] && q.f is number && q.t is number
         && q.n is string && q.n.size() <= 300 && q.get('p', '') is string && q.get('p', '').size() <= 40
@@ -130,6 +141,11 @@ service cloud.firestore {
       allow create: if isAdmin() && d().k is string && d().k.size() == 64;
     }
 
+    // empty on purpose: the store's app tries to read it, and success means that these rules (with the customer's confirmation) are published
+    match /meta/r2 {
+      allow get: if ok();
+    }
+
     match /meta/counter {
       allow read: if ok();
       allow create, delete: if isAdmin();
@@ -149,7 +165,10 @@ service cloud.firestore {
             && request.resource.data.comm == null && request.resource.data.drv == null
             && request.resource.data.keys().hasOnly(['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log']));
 
-      allow update: if isAdmin()
+      allow update: if custOk() || isAdmin()
+        // the store makes the secret code of the confirmation link, once
+        || (isStore() && resource.data.store == me() && changed().hasOnly(['ck']) && resource.data.get('ck', '') == '' && d().ck is string
+            && d().ck.matches('[A-Za-z0-9]{20}') && was() in ['request','pending','out','failed','atoffice'])
         || (isStaff() && resource.data.ar == '' && staffStepOk())
         // store edits its own order before it leaves for delivery
         || (isStore() && resource.data.store == me() && resource.data.status in ['request','pending']

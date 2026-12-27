@@ -8,6 +8,7 @@
   if (window.__SEED && window.__SEED.tell) window.__tell = 1; // customer messages are off by default
   if (window.__SEED && window.__SEED.noKey) opts.noKey = true;
   if (window.__SEED && window.__SEED.noCust) opts.noCust = true;
+  if (window.__SEED && window.__SEED.noR2) opts.noR2 = true;
   window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [], reads: {}, readTotal: 0 };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   Object.keys(SEED.docs || {}).forEach(function (p) { DBS[p] = clone(SEED.docs[p]); });
@@ -31,6 +32,7 @@
     // the key of the sealed commissions: the admin and the drivers only
     if (p === 'meta/key') return !opts.oldRules && !opts.noKey && ok() && /^(admin|driver)$/.test(profile(cur()).role);
     if (p.split('/')[0] === 'cust') return !opts.oldRules && !opts.noCust && ok() && (isAdmin() || (p !== 'cust' && /^(store|staff)$/.test(profile(cur()).role)));
+    if (p === 'meta/r2') return !opts.oldRules && !opts.noCust && !opts.noR2 && ok();
     if (p === 'meta/oc') return !opts.oldRules && !opts.noOc && isAdmin();
     if (p.split('/')[0] === 'users') return isAdmin() || isStaff() || (ok() && p === 'users/' + me(cur().email));
     var mp = /^pod\/(.+)$/.exec(p); if (mp) { if (isAdmin()) return true; var pr = ok() && profile(cur()), o = DBS['orders/' + mp[1]]; return !!(pr && o && ((pr.role === 'store' && o.store === me(cur().email)) || (pr.role === 'driver' && o.driver === me(cur().email)))); }
@@ -59,6 +61,7 @@
     }
     // a store: what to do with its parcel after a failed delivery (rq), and nothing else
     if (pr && pr.role === 'store' && kind === 'update' && /^orders\//.test(path)) { var ro = DBS[path];
+      if (Object.keys(data).join() === 'ck') return !opts.noCust && !opts.noR2 && !!ro && ro.store === me(cur().email) && !ro.ck && /^[A-Za-z0-9]{20}$/.test(data.ck) && ['request', 'pending', 'out', 'failed', 'atoffice'].indexOf(ro.status) >= 0;
       return !opts.noCust && !!ro && ro.store === me(cur().email) && ['failed', 'atoffice'].indexOf(ro.status) >= 0 && Object.keys(data).every(function (k) { return ['rq', 'log'].indexOf(k) >= 0; }) && !!data.rq; }
     // the warehouse employee: mirror of staffStepOk / staffNewOk
     if (pr && pr.role === 'staff') {

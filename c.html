@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFF9EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#07181F" media="(prefers-color-scheme: dark)">
+<title>تأكيد طلبك – عين الفرس</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Readex+Pro:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#FFF9EC;--card:#fff;--ink:#0B2530;--mute:#4D6672;--line:#E8DFCB;--blue:#0076A8;--act:#01A8DC;--on:#04222E;--ok:#157A4C;--bad:#A32B22;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#07181F;--card:#0E2631;--ink:#EAF4F8;--mute:#9AB5C2;--line:#21404E;--blue:#5CC8EE;--act:#2BB5E8;--ok:#5FD39A;--bad:#FF9C90}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro",Tahoma,Arial,sans-serif;min-height:100vh}
+main{max-width:460px;margin:0 auto;padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}header img{width:52px;height:52px;border-radius:12px}header b{font:700 24px/1.2 Amiri,serif}
+.c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px}
+.id{color:var(--mute);font-size:14px;direction:ltr;text-align:right}h1{font-size:24px;line-height:1.35;margin:4px 0 6px;text-wrap:balance}p{margin:0;color:var(--mute)}
+ol{list-style:none;margin:20px 0 0;padding:0}li{display:flex;gap:12px;align-items:center;color:var(--mute);padding-bottom:18px;position:relative}li:last-child{padding-bottom:0}
+li::before{content:"";width:18px;height:18px;border-radius:50%;border:2px solid var(--line);background:var(--card);flex:none;z-index:1}
+li:not(:last-child)::after{content:"";position:absolute;inset-inline-start:8px;top:20px;bottom:-4px;width:2px;background:var(--line)}
+li.d{color:var(--ink)}li.d::before{background:var(--blue);border-color:var(--blue)}li.d.p::after{background:var(--blue)}li.n{font-weight:700}
+.ok h1{color:var(--ok)}.bad h1{color:var(--bad)}
+a.b,button{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;font:600 16px "Readex Pro",Tahoma,sans-serif;text-decoration:none;width:100%;cursor:pointer}
+a.b{background:var(--act);color:var(--on);margin-top:12px}button{background:none;border:1.5px solid var(--line);color:var(--ink)}
+footer{text-align:center;color:var(--mute);font-size:14px;margin-top:18px}footer a{color:var(--blue);font-weight:600;direction:ltr;unicode-bidi:isolate}
+.sum{display:grid;gap:10px;margin-top:16px}.sum div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px}.sum span{color:var(--mute)}.sum b{text-align:left}
+h2{font-size:17px;margin:0 0 10px}.ch{display:flex;flex-wrap:wrap;gap:8px}.ch button{width:auto;min-height:46px;padding:0 16px;font-size:15px}.ch button[aria-pressed=true]{background:var(--act);border-color:var(--act);color:var(--on)}
+label{display:block;font-weight:600;margin-bottom:6px}input{width:100%;min-height:50px;border:1.5px solid #978D78;border-radius:12px;background:var(--card);color:var(--ink);font:400 16px "Readex Pro",Tahoma,sans-serif;padding:0 14px}
+button.go{background:var(--act);border-color:var(--act);color:var(--on);margin-bottom:10px}button.no{color:var(--bad)}button:disabled{opacity:.55}.er{color:var(--bad);font-weight:600;margin:0 0 10px}.gap{margin-top:16px}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<main><header><img src="icon-192.png" alt=""><b>شركة عين الفرس</b></header><div id="v"></div><footer>للاستفسار: <a href="tel:0910022099">0910022099</a><br><a href="privacy.html" style="direction:rtl">الخصوصية</a></footer></main>
+<script>
+/* The customer confirms an order before the driver goes out. The page reads nothing from the database: what it shows is in the link itself (after the #),
+   and it can write one thing only, the answer (orders/{id}.cf), which firestore.rules accept only with the order's secret code. */
+var URL0='https://firestore.googleapis.com/v1/projects/ain-al-faras/databases/(default)/documents',DOC='projects/ain-al-faras/databases/(default)/documents/orders/',KEY='AIzaSyABESNfnKtYAlXSkX6ELOuWBwI6s12xYXI';
+var L=null,W='',G=null,BUSY=0;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function show(h){$('v').innerHTML=h}
+function msg(h,p,k,x){show('<section class="c '+(k||'')+'" role="status"><h1>'+h+'</h1><p>'+p+'</p></section>'+(x||''))}
+function parse(){var m=/^#(\d{1,9})\.([A-Za-z0-9]{20})\.([\w-]+)$/.exec(location.hash);if(!m)return null;
+  try{var a=JSON.parse(decodeURIComponent(escape(atob(m[3].replace(/-/g,'+').replace(/_/g,'/')))));return {id:'AF-'+m[1],k:m[2],s:String(a[0]).slice(0,60),v:+a[1]||0,n:String(a[2]||'').slice(0,40)}}catch(e){return null}}
+function mem(v){var k='af_c_'+L.id;try{if(v)localStorage.setItem(k,JSON.stringify(v));return JSON.parse(localStorage.getItem(k)||'null')||{c:0}}catch(e){return v||{c:0}}}
+/* [what the customer taps, what is saved]: the saved text has the date, because «غداً» means another day when it is read later */
+function times(){var M=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],D=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],o=[],
+  add=function(n,p){var d=new Date();d.setDate(d.getDate()+n);var w=D[d.getDay()],v=w+' '+d.getDate()+' '+M[d.getMonth()];o.push([(n==0?'اليوم':n==1?'غداً':v)+(p?' '+p:''),v+(p?' '+p:'')])};
+  if(new Date().getHours()<15)add(0,'مساءً');add(1,'صباحاً');add(1,'مساءً');add(2,'');o.push(['أي وقت','أي وقت']);return o}
+function form(){W='';G=null;
+  show('<section class="c"><div class="id">'+esc(L.id)+'</div><h1>'+(L.n?'مرحباً '+esc(L.n)+'، ':'')+'هل تؤكد طلبك؟</h1><p>نوصّله إليك بعد تأكيدك.</p><div class="sum"><div><span>المتجر</span><b>'+esc(L.s)+'</b></div><div><span>المبلغ عند الاستلام</span><b>'+(L.v>0?L.v.toLocaleString('en-US')+' د.ل':'لا شيء')+'</b></div></div></section>'+
+  '<section class="c"><h2 id="wl">متى يناسبك الاستلام؟</h2><div class="ch" role="group" aria-labelledby="wl">'+times().map(function(x){return '<button type="button" class="w" data-v="'+x[1]+'" aria-pressed="false">'+x[0]+'</button>'}).join('')+'</div><p class="gap">الوقت تقريبي، حسب مسار المندوب.</p></section>'+
+  '<section class="c"><h2>موقعك (اختياري)</h2><p style="margin-bottom:10px">اضغط وأنت في مكان الاستلام، ليصل إليك المندوب مباشرة.</p><button type="button" id="loc">إرسال موقعي الحالي</button><p id="lm" class="gap" role="status" hidden></p><div class="gap"><label for="nt">ملاحظة للمندوب (اختياري)</label><input id="nt" maxlength="200" placeholder="مثال: البيت بجانب الصيدلية"></div></section>'+
+  '<p class="er" id="er" role="alert" hidden></p><button type="button" class="go" id="ok">أؤكد الطلب</button><button type="button" class="no" id="no">لا أريد الطلب</button>');
+  document.querySelectorAll('.w').forEach(function(b){b.onclick=function(){W=b.dataset.v;document.querySelectorAll('.w').forEach(function(x){x.setAttribute('aria-pressed',x===b)})}});
+  $('loc').onclick=where;$('ok').onclick=function(){if(!W){err('اختر الوقت المناسب، أو «أي وقت»');return}send('ok')};$('no').onclick=ask}
+function err(t){var e=$('er');e.textContent=t;e.hidden=false;e.scrollIntoView({block:'center'})}
+function where(){var b=$('loc'),m=$('lm'),bad=function(t){b.disabled=false;b.textContent='إرسال موقعي الحالي';m.hidden=false;m.textContent=t};if(!navigator.geolocation){bad('هاتفك لا يدعم تحديد الموقع. اكتب وصف المكان في الملاحظة.');return}
+  b.disabled=true;b.textContent='جارٍ تحديد موقعك…';navigator.geolocation.getCurrentPosition(function(p){G={la:p.coords.latitude,lo:p.coords.longitude};b.disabled=false;b.textContent='تم تحديد موقعك. اضغط لتحديثه';m.hidden=false;m.textContent=p.coords.accuracy>300?'الموقع غير دقيق. فعّل GPS وأعد المحاولة، أو اكتب وصف المكان.':'يُرسل مع تأكيدك.'},
+    function(){bad('تعذّر تحديد الموقع. اسمح به من إعدادات المتصفح، أو اكتب وصف المكان في الملاحظة.')},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
+function ask(){show('<section class="c bad"><h1>هل تريد إلغاء الطلب؟</h1><p>سنخبر المتجر بأنك لا تريد الطلب.</p></section><section class="c"><label for="nt">السبب (اختياري)</label><input id="nt" maxlength="200"></section><p class="er" id="er" role="alert" hidden></p><button type="button" class="no" id="no" style="margin-bottom:10px">نعم، لا أريد الطلب</button><button type="button" id="bk">رجوع</button>');$('no').onclick=function(){send('no')};$('bk').onclick=form}
+/* an answer can be changed a few times: each carries the next number, and the server refuses a sixth. A new phone does not know the number, so it looks for it */
+function send(a){if(BUSY)return;BUSY=1;var n=$('nt').value.trim().slice(0,200),bs=document.querySelectorAll('button');bs.forEach(function(b){b.disabled=true});$('er').hidden=true;
+  var S=function(v){return {stringValue:v}},go=function(c,first){var f={k:S(L.k),a:S(a),w:S(a=='ok'?W:''),n:S(n),c:{integerValue:String(c)},t:{integerValue:String(Date.now())}};if(a=='ok'&&G){f.la={doubleValue:G.la};f.lo={doubleValue:G.lo}}
+    return fetch(URL0+':commit?key='+KEY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({writes:[{update:{name:DOC+L.id,fields:{cf:{mapValue:{fields:f}}}},updateMask:{fieldPaths:['cf']},currentDocument:{exists:true}}]})}).then(function(r){
+      if(r.ok){mem({c:c,a:a,w:W});return}if(r.status!=403&&r.status!=404&&r.status!=400)throw 'net';if(c>=5)throw first>1?(first=1,'again'):'no';return go(c+1,first)})};
+  var st=Math.min(5,mem().c+1);go(st,st).catch(function(e){if(e=='again')return go(1,1);throw e}).then(function(){BUSY=0;done()},function(e){BUSY=0;if(e=='no')msg('تعذّر تسجيل ردك','ربما أُغلق الطلب أو انتهت صلاحية الرابط. تواصل مع المتجر.','bad');else{bs.forEach(function(b){b.disabled=false});err('تعذّر الإرسال. تحقق من الإنترنت وحاول مرة أخرى.')}})}
+function done(){var m=mem();msg(m.a=='ok'?'تم تأكيد طلبك':'سجّلنا أنك لا تريد الطلب',m.a=='ok'?'الوقت الذي اخترته: '+esc(m.w)+'. أبقِ هاتفك متاحاً ليتصل بك المندوب.':'وصل ردك إلى المتجر.',m.a=='ok'?'ok':'','<button type="button" id="ch">تغيير ردي</button>');$('ch').onclick=form;scrollTo(0,0)}
+function start(){L=parse();if(!L){msg('الرابط غير صحيح','افتح الرابط كما وصلك في الرسالة كاملاً.');return}if(mem().a)done();else form()}
+window.addEventListener('hashchange',start);start();
+</script>
+</body>
+</html>
