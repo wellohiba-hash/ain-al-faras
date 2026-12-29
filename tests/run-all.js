@@ -44,6 +44,8 @@ try {
   run('rescue-flow.js', [path.join(root, 'index.html')]);
   console.log('== the customer confirms before the driver goes out ==');
   run('confirm-flow.js', [path.join(root, 'index.html')]);
+  console.log('== search in the closed months ==');
+  run('find-flow.js', [path.join(root, 'index.html')]);
   console.log('== public page for new stores ==');
   run('about-flow.js', []);
   console.log('\nALL SUITES PASSED');

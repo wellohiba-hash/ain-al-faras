@@ -183,7 +183,11 @@
     var nm = this.name;
     return { docs: this._rows().map(function (r) { return { id: r.id, ref: new DocRef(nm + '/' + r.id), data: function () { return clone(r.data); } }; }), metadata: { fromCache: false } };
   };
-  Query.prototype.get = function () { if (!canRead(this.name)) return Promise.reject(denied()); return Promise.resolve(this._snap()); };
+  // source 'cache': only what this same query brought before, and it costs no read
+  var QC = {};
+  Query.prototype.get = function (o) { var key = this.name + JSON.stringify(this.cons);
+    if (o && o.source === 'cache') return Promise.resolve({ docs: (QC[key] || []).map(function (d) { return { id: d.id, data: function () { return clone(d); } }; }), metadata: { fromCache: true } });
+    if (!canRead(this.name)) return Promise.reject(denied()); var s = this._snap(); QC[key] = s.docs.map(function (d) { return d.data(); }); return Promise.resolve(s); };
   Query.prototype.onSnapshot = function (next, err) {
     var self = this, l = { run: function () { if (!canRead(self.name)) { if (err) err(denied()); return; } next(self._snap()); } };
     LISTEN.push(l); setTimeout(l.run, 0);
