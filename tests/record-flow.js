@@ -32,7 +32,7 @@ const raw = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__fake.DBS)))
 const carry = d => { const s = seed([]); s.docs = d; return s; };
 const F = (i, ph, st, why, x) => O(i, Object.assign({}, DEL, { phone: ph, status: st, reason: why || '', comm: 4, drv: 11 }, x));
 const NO = 'رفض الاستلام', ANS = 'الزبون لا يرد', ADR = 'العنوان غير صحيح';
-const type = async (p, sel, v) => { await p.fill(sel, ''); await p.fill(sel, v); await p.waitForTimeout(120); return p.evaluate(() => { const e = document.querySelector('#rep .crec'); return e ? e.className + ' ' + e.innerText.replace(/\s+/g, ' ') : ''; }); };
+const type = async (p, sel, v) => { if (!await p.locator(sel).count()) await p.evaluate(() => tab('new')); await p.fill(sel, ''); await p.fill(sel, v); await p.waitForTimeout(120); return p.evaluate(() => { const e = document.querySelector('#rep .crec'); return e ? e.className + ' ' + e.innerText.replace(/\s+/g, ' ') : ''; }); };
 
 (async () => {
   const b = await chromium.launch(), jobs = [];

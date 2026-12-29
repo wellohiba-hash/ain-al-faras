@@ -28,7 +28,7 @@ const FILE = 'file://' + process.argv[2];
   const orders = async () => (await st()).orders;
 
   // 1. store creates an order
-  await login('store1', '1234');
+  await login('store1', '1234'); await page.click('nav.nav button:has-text("طلب جديد")');
   await page.fill('#cn', 'علي الفيتوري'); await page.fill('#cp', '0912345678'); await page.fill('#ca', 'طرابلس - حي الأندلس'); await page.fill('#cc', '120');
   await page.click('form.card button[type=submit]');
   await page.waitForTimeout(200);
@@ -132,7 +132,7 @@ const FILE = 'file://' + process.argv[2];
   await page.waitForTimeout(2700);
 
   // 10. duplicate warning for a store with the same open phone
-  await logout(); await login('store1', '1234');
+  await logout(); await login('store1', '1234'); await page.click('nav.nav button:has-text("طلب جديد")');
   await page.fill('#cn', 'سالم البرعصي'); await page.fill('#cp', '0918887766'); await page.fill('#ca', 'الزاوية'); await page.fill('#cc', '0');
   await page.click('form.card button[type=submit]'); await page.waitForTimeout(200);
   check('duplicate-phone warning shown', await page.locator('.sheet #ay').count() === 1);

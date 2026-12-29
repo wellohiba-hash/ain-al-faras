@@ -52,13 +52,13 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   await login('driver1', '1234');
   check('driver sees how much cash he holds and the limit', (await page.locator('.phreq').innerText()).includes('1,150'), await page.locator('.phreq').innerText());
   const photo = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 220 } });
-  await page.click('.tk:has-text("AF-1005") button:has-text("تم التسليم")'); await page.waitForSelector('#podok');
+  if (await page.locator('.tkm:has-text("AF-1005")').count()) await page.click('.tkm:has-text("AF-1005") button'); await page.click('.tk:has-text("AF-1005") button:has-text("تم التسليم")'); await page.waitForSelector('#podok');
   await page.setInputFiles('.sheet input[type=file]', { name: 'p.png', mimeType: 'image/png', buffer: photo });
   await page.waitForSelector('#podp img', { timeout: 4000 });
   await page.click('#podok'); await page.waitForTimeout(200);
   let d = await st(); let o5 = d.orders.find(o => o.id === 'AF-1005');
   check('delivered with a photo: order marked, photo kept small', o5.status === 'delivered' && o5.pod > 0 && d.pod && d.pod['AF-1005'].startsWith('data:image/jpeg') && d.pod['AF-1005'].length < 300000, [o5.status, o5.pod, d.pod && d.pod['AF-1005'].length]);
-  await page.click('.tk:has-text("AF-1006") button:has-text("تم التسليم")'); await page.waitForSelector('#podok');
+  if (await page.locator('.tkm:has-text("AF-1006")').count()) await page.click('.tkm:has-text("AF-1006") button'); await page.click('.tk:has-text("AF-1006") button:has-text("تم التسليم")'); await page.waitForSelector('#podok');
   await page.click('#podok'); await page.waitForTimeout(200);
   d = await st();
   check('the photo is optional by default', d.orders.find(o => o.id === 'AF-1006').status === 'delivered' && !d.orders.find(o => o.id === 'AF-1006').pod);
@@ -80,7 +80,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
   check('the store sees the delivery photo of its order', (await page.locator('.podv img').count()) === 1);
   await logout();
   await login('driver1', '1234');
-  await page.click('.tk:has-text("AF-1004") button:has-text("تم التسليم")'); await page.waitForSelector('#podok');
+  if (await page.locator('.tkm:has-text("AF-1004")').count()) await page.click('.tkm:has-text("AF-1004") button'); await page.click('.tk:has-text("AF-1004") button:has-text("تم التسليم")'); await page.waitForSelector('#podok');
   check('required: the sheet says so', (await page.locator('.sheet').innerText()).includes('الصورة إجبارية'));
   await page.click('#podok'); await page.waitForTimeout(200);
   check('required: no delivery without a photo', (await st()).orders.find(o => o.id === 'AF-1004').status === 'out');
@@ -131,7 +131,7 @@ const check = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + 
     check('then only the orders after it are printed', JSON.stringify(await q.locator('#prt .lbl .lb-co b').allInnerTexts()) === JSON.stringify(['AF-2003']));
     await q.evaluate(() => { document.getElementById('prt').innerHTML = ''; });
     // driver sheet: by the time each order was handed to him; the header and a column show the times
-    await q.click('button:has-text("كشف المندوب")'); await q.waitForSelector('#pfh');
+    await q.click('button:has-text("طباعة البوالص")'); await q.click('.sheet .chp:has-text("كشف المندوب")'); await q.waitForSelector('#pfh');
     await q.selectOption('#pdr', 'driver1'); await q.fill('#pfh', '16:00'); await q.click('.sheet button.pri:has-text("طباعة")'); await q.waitForTimeout(200);
     const dsh = await q.locator('#prt .dsh').innerText();
     check('driver sheet from 16:00: only the order handed over at 16:20, and no time on each order', dsh.includes('AF-2005') && !dsh.includes('AF-2004') && !dsh.includes('16:20') && !dsh.includes('وقت الاستلام'), dsh.slice(0, 260));

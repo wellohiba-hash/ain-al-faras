@@ -36,7 +36,7 @@ const FILE = 'file://' + process.argv[2];
   };
 
   // 1. store sends four shipping requests
-  await login('store1', '1234');
+  await login('store1', '1234'); await page.click('nav.nav button:has-text("طلب جديد")');
   await newOrder('علي الفيتوري', '0912345678', 'طرابلس - حي الأندلس', 'طرابلس');
   await newOrder('مصراتي', '0918887766', 'مصراتة - الشارع الرئيسي', 'مصراتة');
   await newOrder('عبد السلام غدامسي', '0915550001', 'غدامس - السوق', 'غدامس');
@@ -56,7 +56,7 @@ const FILE = 'file://' + process.argv[2];
   await tab('الطلبات');
   check('nav dot counts the four requests', (await page.locator('nav.nav .dot').first().innerText()) === '4', await page.locator('nav.nav .dot').allInnerTexts());
   check('request chip shows 4', (await page.locator('.chp:has-text("طلب شحن")').innerText()).includes('4'));
-  check('bulk accept button shows the count', (await page.locator('button:has-text("قبول كل الجديدة (4)")').count()) === 1);
+  check('bulk accept button shows the count', (await page.locator('.need [data-w=request] b').innerText()) === '4');
   check('a request card has no driver picker', (await page.locator('select[aria-label^="تعيين مندوب"]').count()) === 0);
   check('admin sees a request accept button on the card', (await page.locator('#ol button:has-text("قبول الطلب")').count()) === 4);
 
@@ -73,10 +73,10 @@ const FILE = 'file://' + process.argv[2];
   check('empty search shows all four', (await cards()) === 4, await cards());
 
   // 4. bulk accept all four into the warehouse
-  await page.click('button:has-text("قبول كل الجديدة (4)")'); await confirmAsk();
+  await page.click('.need [data-w=request]'); await confirmAsk();
   s = await st();
   check('bulk accept moves all requests to المخزن (pending)', s.orders.every(o => o.status === 'pending') && s.orders.every(o => o.log.some(e => e.s === 'accepted')), s.orders.map(o => o.status));
-  check('no request left after bulk accept', (await page.locator('button:has-text("قبول كل الجديدة")').count()) === 0);
+  check('no request left after bulk accept', (await page.locator('.need [data-w=request]').count()) === 0);
 
   // 5. assign: the warehouse order goes to a driver (مع المندوب)
   await page.selectOption('select[aria-label="تعيين مندوب للطلب AF-1001"]', 'driver1'); await page.waitForTimeout(200);
@@ -86,6 +86,7 @@ const FILE = 'file://' + process.argv[2];
   check('assigned orders are مع المندوب (out)', ['AF-1001', 'AF-1002', 'AF-1003'].every(id => s.orders.find(o => o.id === id).status === 'out'), s.orders.map(o => o.id + ':' + o.status + ':' + o.driver));
 
   // 6. admin delivers a driver's order from the orders list: filter by driver, press تم التسليم
+  if (!await page.locator('.sfl').count()) await page.click('.fbt');
   await page.selectOption('select[aria-label="فلترة حسب المندوب"]', 'driver1'); await page.waitForTimeout(150);
   check('driver filter shows only driver1 orders', (await cards()) === 2, await cards());
   await page.click('article[data-oid="AF-1001"] button:has-text("تم التسليم")'); await confirmAsk();
@@ -104,10 +105,10 @@ const FILE = 'file://' + process.argv[2];
   await tab('الطلبات');
 
   await page.evaluate(() => { window.print = () => {}; });
-  await page.click('button:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
+  await page.click('button:has-text("طباعة البوالص")'); await page.click('.sheet .chp:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
   await page.selectOption('.sheet #pdr', 'driver1'); await page.click('.sheet button.pri:has-text("طباعة")'); await page.waitForTimeout(150);
   check('driver sheet opens on «مع المندوب» and lists only what is still with him, with the amount to collect', (await page.locator('#prt .dsh tbody tr').count()) === 1 && (await page.locator('#prt .ds-tot').innerText()).includes('التحصيل المطلوب') && !(await page.locator('#prt .dsh').innerText()).includes('تم التسليم'));
-  await page.click('button:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
+  await page.click('button:has-text("طباعة البوالص")'); await page.click('.sheet .chp:has-text("كشف المندوب")'); await page.waitForSelector('.sheet #pdr');
   await page.selectOption('.sheet #pdr', 'driver1'); await page.fill('.sheet #pf', '2020-01-01'); await page.fill('.sheet #pt', '2020-01-02');
   await page.click('.sheet button.pri:has-text("طباعة")'); await page.waitForTimeout(150);
   check('a date range with no orders prints nothing', (await page.locator('.sheet #pdr').count()) === 1);
@@ -149,7 +150,7 @@ const FILE = 'file://' + process.argv[2];
   await logout();
 
   // 9. a request can be cancelled and restored to the requests
-  await login('store1', '1234');
+  await login('store1', '1234'); await page.click('nav.nav button:has-text("طلب جديد")');
   await newOrder('تجريبي', '0919999999', 'طرابلس - تجربة', 'طرابلس');
   await logout();
   await login('admin', 'admin123');
@@ -178,7 +179,7 @@ const FILE = 'file://' + process.argv[2];
   check('admin card offers handover for the cancelled parcel only', (await page.locator('article[data-oid="AF-1004"] button:has-text("سُلّم للمتجر")').count()) === 1 && (await page.locator('article[data-oid="AF-1005"] button:has-text("سُلّم للمتجر")').count()) === 0);
   check('الرواجع chip holds the failed return and the cancelled parcel', (await page.locator('.chp:has-text("الرواجع")').innerText()).includes('2'), await page.locator('.chp:has-text("الرواجع")').innerText());
   await logout();
-  await login('store1', '1234');
+  await login('store1', '1234'); await page.click('nav.nav button:has-text("طلب جديد")');
   await tab('طلباتي');
   await page.click('article[data-oid="AF-1004"] button:has-text("تأكيد استلام الطرد")'); await confirmAsk();
   check('store confirms it received the cancelled parcel', typeof (await byId('AF-1004')).back === 'number' && (await byId('AF-1004')).status === 'cancelled');

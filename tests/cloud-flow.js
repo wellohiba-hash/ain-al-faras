@@ -317,7 +317,7 @@ async function tab(page, label) { await page.click('nav.nav button:has-text("' +
     const dv = await newPage(browser, baseSeed({ docs }));
     await login(dv.page, 'driver1', 'drv123'); await dv.page.waitForTimeout(300);
     const photo = await dv.page.screenshot({ clip: { x: 0, y: 0, width: 240, height: 180 } });
-    await dv.page.click('.tk:has-text("AF-3001") button:has-text("تم التسليم")'); await dv.page.waitForSelector('#podok');
+    if (await dv.page.locator('.tkm:has-text("AF-3001")').count()) await dv.page.click('.tkm:has-text("AF-3001") button'); await dv.page.click('.tk:has-text("AF-3001") button:has-text("تم التسليم")'); await dv.page.waitForSelector('#podok');
     await dv.page.setInputFiles('.sheet input[type=file]', { name: 'p.png', mimeType: 'image/png', buffer: photo });
     await dv.page.waitForSelector('#podp img', { timeout: 4000 }); await dv.page.click('#podok'); await dv.page.waitForTimeout(700);
     let s = await F(dv.page);

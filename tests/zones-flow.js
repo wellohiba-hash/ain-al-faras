@@ -29,7 +29,7 @@ const FILE = 'file://' + process.argv[2];
   const feeText = () => page.locator('#fp').innerText();
 
   // 1. store form: the first box lists Tripoli first, then the other cities
-  await login('store1', '1234');
+  await login('store1', '1234'); await page.click('nav.nav button:has-text("طلب جديد")');
   const tid = (n) => page.evaluate(n => S.zones.find(z => z.name === n).id, n);
   const OLD = await tid('المدينة القديمة'), JAN = await tid('جنزور'), SAW = await tid('السواني');
   const cityVals = await optVals('#czc');
@@ -89,7 +89,7 @@ const FILE = 'file://' + process.argv[2];
   await logout();
 
   // 6. store: the new area appears under Tripoli, the new city as its own entry
-  await login('store1', '1234');
+  await login('store1', '1234'); await page.click('nav.nav button:has-text("طلب جديد")');
   await tab('طلب جديد');
   const t2 = await optTexts('#cz');
   check('store form: Tripoli now has 48 areas, with the new one and the new price', t2.length === 48 && t2.includes('النجيلة — 20 د.ل') && t2.includes('المدينة القديمة — 18 د.ل'), [t2.length]);

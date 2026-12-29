@@ -74,7 +74,7 @@ const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== un
   await p.setViewportSize({ width: 390, height: 844 });
   // the store filter
   const pf = await p.evaluate(() => { const keep = S.orders.slice(), o = findO('AF-1003'); const c = (id, x) => Object.assign(JSON.parse(JSON.stringify(o)), { id }, x);
-    S.orders.push(c('AF-1901', { store: 'store2', status: 'pending', driver: '' }), c('AF-1902', { store: 'store2', status: 'out', driver: 'driver1' })); T = 'orders'; F = ''; render();
+    S.orders.push(c('AF-1901', { store: 'store2', status: 'pending', driver: '' }), c('AF-1902', { store: 'store2', status: 'out', driver: 'driver1' })); T = 'orders'; F = ''; FO = 1; render();
     const ids = () => [...document.querySelectorAll('#ol .oc')].map(e => e.dataset.oid).sort().join(), sel = document.getElementById('fst'), r = {};
     sel.value = 'store2'; sel.onchange(); r.store = ids(); r.count = document.querySelector('.chips .chp b').textContent;
     DF = 'driver1'; render(); r.both = ids(); r.kept = document.getElementById('fst').value; tab('orders'); r.reset = PF === '' && DF === '';
