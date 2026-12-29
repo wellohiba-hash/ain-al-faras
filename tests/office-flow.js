@@ -63,6 +63,8 @@ const check = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x !== un
   await p.evaluate(() => printNow(lblHtml(findO('AF-1003')))); await p.emulateMedia({ media: 'print' }); await p.setViewportSize({ width: 359, height: 520 });
   const lb = await p.evaluate(() => { const l = document.querySelector('#prt .lbl'), h = l.querySelector('.lb-h'); return { t: h.innerText, fit: h.scrollWidth <= h.clientWidth && l.scrollWidth <= l.clientWidth && l.offsetHeight < 520, city: l.querySelector('.lb-to').innerText.split(znm(findO('AF-1003'))).length - 1 }; });
   check('O21 the label shows the company name and phone, fits, and names the city once', lb.t.includes('شركة عين الفرس') && lb.t.includes('0910022099') && lb.fit && lb.city === 1, lb);
+  const lg = await p.evaluate(() => { const o = Object.assign({}, findO('AF-1003'), { cust: 'عبدالرحمن محمد الترهوني القماطي المصراتي', cod: 12500, addr: 'شارع الجمهورية، قرب صيدلية الشفاء، العمارة الثالثة، الدور الرابع، الشقة رقم 12، بجانب مدرسة النصر', note: 'الاتصال قبل الوصول بنصف ساعة، والطرد قابل للكسر، ولا يُسلّم إلا لصاحبة الطلب نفسها' }); printNow(lblHtml(o)); const l = document.querySelector('#prt .lbl'); return [l.offsetHeight, l.scrollWidth - l.clientWidth]; });
+  check('O25 a long name, address and note still fit one label', lg[0] < 520 && lg[1] <= 0, lg);
   await p.emulateMedia({ media: 'screen' }); await p.setViewportSize({ width: 390, height: 844 });
   await p.evaluate(() => { T = 'zones'; render(); });
   check('O22 the price list comes before the commission tool', await p.evaluate(() => !!(document.getElementById('zgs').compareDocumentPosition(document.getElementById('bulk')) & Node.DOCUMENT_POSITION_FOLLOWING)));

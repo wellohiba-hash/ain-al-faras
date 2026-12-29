@@ -446,30 +446,33 @@ tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:700}
   html,body{background:#fff!important;color:#000!important}
   body>*:not(#prt){display:none!important}
   #prt{display:block}
-  .lbl{break-after:page;font:13px/1.5 var(--font);color:#000;display:grid;gap:7px}
+  /* the label: black only, no grey and no fills, so a thermal or an old printer prints it clearly. What the driver reads first is the biggest: the place, then the phone and the amount */
+  .lbl{break-after:page;font:13px/1.45 var(--font);color:#000;display:flex;flex-direction:column;gap:8px;min-height:136mm}
+  .lbl .lb-logo svg{width:84px;height:auto;color:#000}.lbl .lb-nm b{font-size:22px;line-height:1.25}.lbl .lb-h{padding-bottom:8px}
   .lbl:last-child,.dsh{break-after:auto}
   .lb-h{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #000;padding-bottom:6px}
   .lb-logo{color:#01A8DC;display:inline-flex}
   .lb-nm{display:grid;flex:1;min-width:0;text-align:right}
   .lb-nm b{font:700 19px/1.3 var(--display);white-space:nowrap}
   .lb-nm span{font-size:14px;font-weight:700;letter-spacing:.5px;text-align:right}
-  .lb-c{font-size:16px}
   .dsh .lb-nm{flex:none}.lb-ti{flex:1;text-align:left}
   .lb-co{display:grid;text-align:left}
-  .lb-co b{font-size:22px;letter-spacing:.5px}
+  .lb-co b{font-size:24px;line-height:1.2;white-space:nowrap}
   .lb-co span{font-size:11px}
   .lb-r,.lb-cod{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .lb-r span,.lb-to>span,.lb-cod span{font-size:11px}
-  .lb-bc svg{display:block;width:64mm;height:13mm;margin:0 auto}
-  .lb-r b:first-of-type{flex:1}
-  .lb-ph{font-size:15px;letter-spacing:.5px}
-  .lb-to{display:grid;gap:2px;border:1.5px solid #000;border-radius:6px;padding:6px 8px}
-  .lb-n{font-size:17px}
-  .lb-p{font-size:20px;letter-spacing:1px}
-  .lb-cod{border:2px solid #000;border-radius:6px;padding:6px 8px}
-  .lb-cod b{font-size:20px}
-  .lb-note{font-size:12px}
-  .lb-sig{margin-top:6px;font-size:12px}
+  .lb-bc svg{display:block;width:84mm;height:15mm;margin:0 auto}
+  .lb-r span{width:46px;flex:none}.lb-r b:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+  .lb-ph{font-size:15px;white-space:nowrap}
+  .lb-to{display:grid;gap:2px;border:2.5px solid #000;border-radius:10px;padding:8px 12px 10px;overflow-wrap:anywhere}
+  .lb-c{font-size:32px;line-height:1.3}.lb-c small{font-size:15px;font-weight:600}.lb-n{font-size:18px;border-top:2px dashed #000;margin-top:6px;padding-top:7px}
+  .lb-p{font-size:25px;line-height:1.25;text-align:right}
+  .lb-cod{border:2.5px solid #000;border-radius:10px;padding:6px 12px}
+  .lb-cod span{font-size:14px;font-weight:600}.lb-cod b{font-size:30px;line-height:1.25;white-space:nowrap}
+  .lb-note{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+  /* a long name, address or note: smaller type, so the label stays on one sheet */
+  .lb-s{gap:5px;line-height:1.35}.lb-s .lb-c{font-size:25px}.lb-s .lb-n{font-size:16px;margin-top:3px;padding-top:4px}.lb-s .lb-p{font-size:22px}.lb-s .lb-cod{padding-block:3px}.lb-s .lb-cod b{font-size:25px}.lb-s .lb-note{font-size:13px}.lb-s .lb-to{padding-block:4px 6px}
+  .lb-sig{margin-top:auto;padding-top:6px;font-size:13px}
   .dsh{page:sheet;font:12px/1.5 var(--font);color:#000}
   .dsh h2{margin:0;font-size:18px}
   .dsh table{width:100%;border-collapse:collapse;margin-top:12px}
@@ -1546,14 +1549,14 @@ function canPrint(o){return PRINTABLE.indexOf(o.status)>=0}
 /* the company's name and phone, printed on every label */
 var CO={n:'شركة عين الفرس',p:'0910022099'};
 function coHead(){return '<span class="lb-logo">'+logo(76)+'</span><div class="lb-nm"><b>'+CO.n+'</b><span dir="ltr">'+CO.p+'</span></div>'}
-function lblHtml(o){var c=ocity(o),a=znm(o),place=esc(c)+(a&&a!=c?' — '+esc(a):'');
-  return '<section class="lbl"><div class="lb-h">'+coHead()+'<div class="lb-co"><b dir="ltr">'+esc(o.id)+'</b><span>'+dstr(o.ts)+'</span></div></div>'+
+function lblHtml(o){var c=ocity(o),a=znm(o),place=a&&a!=c?esc(a)+' <small>'+esc(c)+'</small>':esc(c);
+  return '<section class="lbl'+((o.cust+adr(o)+(o.note||'')).length>110?' lb-s':'')+'"><div class="lb-h">'+coHead()+'<div class="lb-co"><b dir="ltr">'+esc(o.id)+'</b><span>'+dstr(o.ts)+'</span></div></div>'+
     '<div class="lb-bc">'+bcSvg(o.id)+'</div>'+
+    '<div class="lb-to"><b class="lb-c">'+place+'</b><b class="lb-n">'+esc(o.cust)+'</b><b class="lb-p" dir="ltr">'+esc(o.phone)+'</b>'+(adr(o)?'<div>'+esc(adr(o))+'</div>':'')+'</div>'+
+    '<div class="lb-cod"><span>المبلغ عند الاستلام</span><b>'+(o.cod>0?fm(o.cod):'بدون تحصيل')+'</b></div>'+
+    (o.note?'<div class="lb-note">ملاحظة: '+esc(o.note)+'</div>':'')+
     '<div class="lb-r"><span>من</span><b>'+esc(un(o.store))+'</b>'+(uph(o.store)?'<b class="lb-ph" dir="ltr">'+esc(uph(o.store))+'</b>':'')+'</div>'+
     (o.driver?'<div class="lb-r"><span>المندوب</span><b>'+esc(un(o.driver))+'</b>'+(uph(o.driver)?'<b class="lb-ph" dir="ltr">'+esc(uph(o.driver))+'</b>':'')+'</div>':'')+
-    '<div class="lb-to"><span>إلى</span><b class="lb-n">'+esc(o.cust)+'</b><b class="lb-p" dir="ltr">'+esc(o.phone)+'</b><b class="lb-c">'+place+'</b>'+(adr(o)?'<div>'+esc(adr(o))+'</div>':'')+'</div>'+
-    '<div class="lb-cod"><span>القيمة</span><b>'+(o.cod>0?fm(o.cod):'بدون تحصيل')+'</b></div>'+
-    (o.note?'<div class="lb-note">ملاحظة: '+esc(o.note)+'</div>':'')+
     '<div class="lb-sig">توقيع المستلم: ............................</div></section>'}
 function printNow(h){var el=document.getElementById('prt');if(!el){el=document.createElement('div');el.id='prt';document.body.appendChild(el)}el.innerHTML=h;setTimeout(function(){window.print()},80)}
 window.addEventListener('afterprint',function(){var el=document.getElementById('prt');if(el)el.innerHTML=''});
