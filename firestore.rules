@@ -125,10 +125,27 @@ service cloud.firestore {
     function driverStepOk() {
       return d().status == 'out'
         // he asks for a change at the door, or takes back a request that was not approved
-        ? (changed().hasOnly(['px','log']) && (pxAskOk() || (!('px' in d()) && resource.data.px.a != 'ok')))
+        ? ((changed().hasOnly(['px','log']) && 'px' in changed() && (pxAskOk() || (!('px' in d()) && resource.data.px.a != 'ok')))
+          // he sets or clears the day the customer asked for
+          || (changed().hasOnly(['pp','log']) && 'pp' in changed() && (!('pp' in d()) || ppOk(d().pp)))
+          // one step: he pressed call or WhatsApp
+          || (changed().hasOnly(['log']) && d().log.size() == resource.data.log.size() + 1 && d().log[d().log.size() - 1].s == 'call'))
         // he marks it delivered or failed
         : (d().status in ['delivered','failed'] && d().get('reason', '') is string && d().get('reason', '').size() <= 500
             && changed().hasOnly(['status','reason','log','pod','cod','cod0']) && pxPaidOk());
+    }
+    function ppOk(p) {
+      return p is map && p.keys().hasOnly(['d','h','t','f']) && p.d is string && p.d.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && p.h is string && p.h.size() <= 20 && p.t is int && p.f is int;
+    }
+    // a message on an order: its store, its driver or an employee adds exactly one at the end, under its own name. Nobody can change an older one
+    function msgOk() {
+      let old = resource.data.get('ms', []);
+      let l = d().ms;
+      let m = l[l.size() - 1];
+      return l is list && l.size() == old.size() + 1 && l.size() <= 100 && (old.size() == 0 || l[0:old.size()] == old)
+        && m.keys().hasOnly(['u','r','x','t']) && m.u == me() && m.t is int && m.x is string && m.x.size() >= 1 && m.x.size() <= 300
+        && ((m.r == 'store' && isStore() && resource.data.store == me()) || (m.r == 'driver' && isDriver() && resource.data.driver == me()) || (m.r == 'office' && isStaff()));
     }
     function roleOf(u) { return get(/databases/$(database)/documents/users/$(u)).data.role; }
     // the warehouse employee's steps: accept a request, give a parcel to a driver or take it back, receive a return,
@@ -204,6 +221,11 @@ service cloud.firestore {
       allow get: if ok();
     }
 
+    // empty on purpose, as above: these rules know appointments, calls and messages
+    match /meta/r4 {
+      allow get: if ok();
+    }
+
     match /meta/counter {
       allow read: if ok();
       allow create, delete: if isAdmin();
@@ -225,6 +247,7 @@ service cloud.firestore {
 
       // each role is asked once: the server stops counting at 1000 checks in one save
       allow update: if custOk() || isAdmin()
+        || (changed().hasOnly(['ms']) && resource.data.ar == '' && msgOk())
         || (isStore() && resource.data.store == me() && storeStepOk())
         || (isDriver() && resource.data.driver == me() && was() == 'out' && logKept() && driverStepOk())
         || (isStaff() && resource.data.ar == '' && staffStepOk());

@@ -44,6 +44,8 @@ try {
   run('rescue-flow.js', [path.join(root, 'index.html')]);
   console.log('== at the door: partial delivery, lower amount, parcel details ==');
   run('door-flow.js', [path.join(root, 'index.html')]);
+  console.log('== appointments, calls and messages ==');
+  run('chat-flow.js', [path.join(root, 'index.html')]);
   console.log('== the customer confirms before the driver goes out ==');
   run('confirm-flow.js', [path.join(root, 'index.html')]);
   console.log('== search in the closed months ==');
