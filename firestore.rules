@@ -27,7 +27,12 @@ service cloud.firestore {
         && d().map is string && d().map.size() <= 2000
         && d().note is string && d().note.size() <= 1000
         && d().zname is string && d().zname.size() <= 100
-        && d().cod <= 1000000;
+        && d().cod <= 1000000 && moreOk();
+    }
+    // optional details of a parcel: contents, number of pieces, second phone, fragile, may be opened
+    function moreOk() {
+      return d().get('it', '') is string && d().get('it', '').size() <= 200 && d().get('pc', 1) is int && d().get('pc', 1) >= 1 && d().get('pc', 1) <= 999
+        && d().get('ph2', '') is string && d().get('ph2', '').size() <= 40 && d().get('fr', true) is bool && d().get('op', true) is bool;
     }
     function logOk() { return d().log is list && d().log.size() <= 300; }
     // the steps already written on an order can never be changed or dropped by a store, a driver or an employee: they only add to the end
@@ -77,24 +82,72 @@ service cloud.firestore {
         && q.get('v', 0) is number && q.get('v', 0) >= 0 && q.get('v', 0) <= resource.data.cod;
     }
 
+    // at the customer's door the driver asks for a lower amount or a partial delivery (px). It changes no amount; asking again needs a new answer
+    function pxAskOk() {
+      let x = d().px;
+      return x is map && x.keys().hasOnly(['k','v','n','t','f','a']) && x.k in ['part','less'] && x.a == ''
+        && x.v is number && x.v >= 0 && x.v <= resource.data.cod && x.n is string && x.n.size() >= 2 && x.n.size() <= 200 && x.t is int && x.f is int;
+    }
+    // the store's answer: yes or no, once, and nothing else in the request may change
+    function pxAnswerOk() {
+      return resource.data.px.a == '' && d().px.a in ['ok','no'] && d().px.at is int && d().px.diff(resource.data.px).affectedKeys().hasOnly(['a','at']);
+    }
+    // the driver may record a different amount only when it is exactly the approved one, and the first amount is kept beside it
+    function pxPaidOk() {
+      return !changed().hasAny(['cod','cod0'])
+        || (d().status == 'delivered' && resource.data.px.a == 'ok' && d().cod == resource.data.px.v && d().cod0 == resource.data.cod && !('cod0' in resource.data));
+    }
+
     function was() { return resource.data.status; }
+    // what a store may do on its own order
+    function storeStepOk() {
+      return d().status == was() ? storeSameOk()
+        // it received a returned parcel from the office (returns carry no fee or commission)
+        : (was() == 'atoffice' && d().status == 'returned' && changed().hasOnly(['status','log']) && logKept());
+    }
+    function storeSameOk() {
+      // the secret code of the confirmation link, once
+      return (changed().hasOnly(['ck']) && resource.data.get('ck', '') == '' && d().ck is string && d().ck.matches('[A-Za-z0-9]{20}')
+            && was() in ['request','pending','out','failed','atoffice'])
+        // it edits its own order before it leaves for delivery
+        || (was() in ['request','pending'] && storeFields() && logKept() && commOk()
+            && changed().hasOnly(['cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','log','it','pc','ph2','fr','op']))
+        // delivery failed: it says what to do next (rq). It changes nothing else on the order; the office carries it out
+        || (was() in ['failed','atoffice'] && changed().hasOnly(['rq','log']) && logKept() && rqOk(d().rq))
+        // it received a cancelled parcel back from the company
+        || (was() == 'cancelled' && changed().hasOnly(['back','log']) && d().back is number && logKept())
+        // it answers the driver who is at the customer's door
+        || (was() == 'out' && changed().hasOnly(['px','log']) && logKept() && pxAnswerOk())
+        // it received the pieces that came back from a partial delivery
+        || (was() == 'delivered' && changed().hasOnly(['pb','log']) && 'cod0' in resource.data && !('pb' in resource.data) && d().pb is number && logKept());
+    }
+    // what a driver may do on a parcel that is out with him
+    function driverStepOk() {
+      return d().status == 'out'
+        // he asks for a change at the door, or takes back a request that was not approved
+        ? (changed().hasOnly(['px','log']) && (pxAskOk() || (!('px' in d()) && resource.data.px.a != 'ok')))
+        // he marks it delivered or failed
+        : (d().status in ['delivered','failed'] && d().get('reason', '') is string && d().get('reason', '').size() <= 500
+            && changed().hasOnly(['status','reason','log','pod','cod','cod0']) && pxPaidOk());
+    }
     function roleOf(u) { return get(/databases/$(database)/documents/users/$(u)).data.role; }
     // the warehouse employee's steps: accept a request, give a parcel to a driver or take it back, receive a return,
     // hand a return or a cancelled parcel to its store, note that the customer was told. No money field, no delivery, no cancelling.
     function staffStepOk() {
       return logKept() && d().log[d().log.size() - 1].by == me()
-        && changed().hasOnly(['status','driver','reason','log','back','snm','sph','dnm','dph','tk'])
+        && changed().hasOnly(['status','driver','reason','log','back','pb','snm','sph','dnm','dph','tk'])
         && (d().get('tk', '') == resource.data.get('tk', '') || (resource.data.get('tk', '') == '' && d().tk.matches('[A-Za-z0-9]{20}')))
         && d().get('snm', '') is string && d().get('snm', '').size() <= 200 && d().get('sph', '') is string && d().get('sph', '').size() <= 40
         && d().get('dnm', '') is string && d().get('dnm', '').size() <= 200 && d().get('dph', '') is string && d().get('dph', '').size() <= 40
-        && (d().status == 'cancelled' || !changed().hasAny(['back']))
+        && (d().status == 'cancelled' || !changed().hasAny(['back'])) && (was() == 'delivered' || !changed().hasAny(['pb']))
         && ((was() == 'request' && d().status == 'pending' && d().driver == '')
           || (was() in ['pending','out','failed','atoffice'] && d().status == 'pending' && d().driver == '')
           || (d().driver == resource.data.driver && d().get('reason', '') == resource.data.get('reason', '')
               && ((was() == 'out' && d().status == 'out')
                 || (was() == 'failed' && d().status == 'atoffice')
                 || (was() in ['failed','atoffice'] && d().status == 'returned')
-                || (was() == 'cancelled' && d().status == 'cancelled' && d().back is number)))
+                || (was() == 'cancelled' && d().status == 'cancelled' && d().back is number)
+                || (was() == 'delivered' && d().status == 'delivered' && 'cod0' in resource.data && !('pb' in resource.data) && d().pb is number)))
           || (was() in ['request','pending','out','failed','atoffice'] && d().status == 'out' && d().get('reason', '') == '' && roleOf(d().driver) == 'driver'));
     }
     // an order the employee types in for a store: at the zone's price, without a commission (the admin's app sets it)
@@ -102,7 +155,7 @@ service cloud.firestore {
       return orderTextOk() && logOk() && d().log[0].by == me() && d().id == id && id.matches('AF-[0-9]+') && d().ts is number
         && d().status == 'pending' && d().driver == '' && d().ar == '' && d().comm == null && d().drv == null
         && d().cod is number && d().cod >= 0 && d().fee == zoneFee() && roleOf(d().store) == 'store'
-        && d().keys().hasOnly(['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log','snm','sph']);
+        && d().keys().hasOnly(['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log','snm','sph','it','pc','ph2','fr','op']);
     }
 
     // username -> current sign-in number. Readable before sign-in so the app can build the sign-in email.
@@ -146,6 +199,11 @@ service cloud.firestore {
       allow get: if ok();
     }
 
+    // empty on purpose, as above: these rules know the parcel details and the changes at the door
+    match /meta/r3 {
+      allow get: if ok();
+    }
+
     match /meta/counter {
       allow read: if ok();
       allow create, delete: if isAdmin();
@@ -160,33 +218,16 @@ service cloud.firestore {
         || (isDriver() && resource.data.driver == me());
 
       allow create: if isAdmin()
-        || (isStaff() && staffNewOk(id))
         || (isStore() && storeOrderOk() && request.resource.data.id == id && id.matches('AF-[0-9]+') && request.resource.data.ts is number
             && request.resource.data.comm == null && request.resource.data.drv == null
-            && request.resource.data.keys().hasOnly(['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log']));
+            && request.resource.data.keys().hasOnly(['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log','it','pc','ph2','fr','op']))
+        || (isStaff() && staffNewOk(id));
 
+      // each role is asked once: the server stops counting at 1000 checks in one save
       allow update: if custOk() || isAdmin()
-        // the store makes the secret code of the confirmation link, once
-        || (isStore() && resource.data.store == me() && changed().hasOnly(['ck']) && resource.data.get('ck', '') == '' && d().ck is string
-            && d().ck.matches('[A-Za-z0-9]{20}') && was() in ['request','pending','out','failed','atoffice'])
-        || (isStaff() && resource.data.ar == '' && staffStepOk())
-        // store edits its own order before it leaves for delivery
-        || (isStore() && resource.data.store == me() && resource.data.status in ['request','pending']
-            && request.resource.data.status == resource.data.status && storeFields() && logKept() && commOk()
-            && changed().hasOnly(['cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','log']))
-        // store confirms it received a returned parcel from the office (returns carry no fee or commission)
-        || (isStore() && resource.data.store == me() && resource.data.status == 'atoffice' && request.resource.data.status == 'returned'
-            && logKept() && changed().hasOnly(['status','log']))
-        // delivery failed: the store says what to do next (rq). It changes nothing else on the order; the office carries it out
-        || (isStore() && resource.data.store == me() && resource.data.status in ['failed','atoffice'] && request.resource.data.status == resource.data.status
-            && changed().hasOnly(['rq','log']) && logKept() && rqOk(d().rq))
-        // store confirms it received a cancelled parcel back from the company
-        || (isStore() && resource.data.store == me() && resource.data.status == 'cancelled' && request.resource.data.status == 'cancelled'
-            && request.resource.data.back is number && logKept() && changed().hasOnly(['back','log']))
-        // driver marks its own task delivered or failed
-        || (isDriver() && resource.data.driver == me() && resource.data.status == 'out' && request.resource.data.status in ['delivered','failed']
-            && logKept() && d().get('reason', '') is string && d().get('reason', '').size() <= 500
-            && changed().hasOnly(['status','reason','log','pod']));
+        || (isStore() && resource.data.store == me() && storeStepOk())
+        || (isDriver() && resource.data.driver == me() && was() == 'out' && logKept() && driverStepOk())
+        || (isStaff() && resource.data.ar == '' && staffStepOk());
 
       // once a parcel is in the warehouse only the admin can delete its order
       allow delete: if isAdmin() || (isStore() && resource.data.store == me() && resource.data.status == 'request');

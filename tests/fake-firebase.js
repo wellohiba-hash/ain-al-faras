@@ -9,6 +9,7 @@
   if (window.__SEED && window.__SEED.noKey) opts.noKey = true;
   if (window.__SEED && window.__SEED.noCust) opts.noCust = true;
   if (window.__SEED && window.__SEED.noR2) opts.noR2 = true;
+  if (window.__SEED && window.__SEED.noR3) opts.noR3 = true;
   window.__fake = { DBS: DBS, CACHE: CACHE, ACC: ACC, opts: opts, writes: [], reads: {}, readTotal: 0 };
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   Object.keys(SEED.docs || {}).forEach(function (p) { DBS[p] = clone(SEED.docs[p]); });
@@ -32,6 +33,7 @@
     // the key of the sealed commissions: the admin and the drivers only
     if (p === 'meta/key') return !opts.oldRules && !opts.noKey && ok() && /^(admin|driver)$/.test(profile(cur()).role);
     if (p.split('/')[0] === 'cust') return !opts.oldRules && !opts.noCust && ok() && (isAdmin() || (p !== 'cust' && /^(store|staff)$/.test(profile(cur()).role)));
+    if (p === 'meta/r3') return !opts.oldRules && !opts.noR3 && ok();
     if (p === 'meta/r2') return !opts.oldRules && !opts.noCust && !opts.noR2 && ok();
     if (p === 'meta/oc') return !opts.oldRules && !opts.noOc && isAdmin();
     if (p.split('/')[0] === 'users') return isAdmin() || isStaff() || (ok() && p === 'users/' + me(cur().email));
@@ -56,11 +58,17 @@
     var pr = ok() && profile(cur());
     if (pr && pr.role === 'driver') {
       var u = me(cur().email), mo = /^orders\/(.+)$/.exec(path), mp = /^pod\/(.+)$/.exec(path);
-      if (mo && kind === 'update') { var od = DBS[path]; return !!od && od.driver === u && od.status === 'out' && Object.keys(data).every(function (k) { return ['status', 'reason', 'log', 'pod'].indexOf(k) >= 0; }); }
+      if (mo && kind === 'update') { var od = DBS[path]; var ks = Object.keys(data), px0 = od && od.px, only = function (l) { return ks.every(function (k) { return l.indexOf(k) >= 0; }); };
+        if (!opts.noR3 && od && od.driver === u && od.status === 'out' && only(['px', 'log']) && 'px' in data) return data.px && !data.px.__del ? data.px.a === '' && data.px.v >= 0 && data.px.v <= od.cod && data.px.n.length >= 2 : !!px0 && px0.a !== 'ok';
+        if (!opts.noR3 && ('cod' in data || 'cod0' in data)) return !!od && od.driver === u && od.status === 'out' && data.status === 'delivered' && only(['status', 'log', 'pod', 'cod', 'cod0']) && px0.a === 'ok' && (('cod' in data) ? data.cod : od.cod) === px0.v && data.cod0 === od.cod;
+        return !!od && od.driver === u && od.status === 'out' && Object.keys(data).every(function (k) { return ['status', 'reason', 'log', 'pod'].indexOf(k) >= 0; }); }
       if (mp) { var oo = DBS['orders/' + mp[1]]; return !!oo && oo.driver === u && oo.status === 'out' && data && data.id === mp[1] && typeof data.img === 'string'; }
     }
     // a store: what to do with its parcel after a failed delivery (rq), and nothing else
     if (pr && pr.role === 'store' && kind === 'update' && /^orders\//.test(path)) { var ro = DBS[path];
+      var sk = Object.keys(data).sort().join();
+      if (!opts.noR3 && ro && ro.store === me(cur().email) && sk === 'log,px') return ro.status === 'out' && ro.px.a === '' && /^(ok|no)$/.test(data.px.a) && data.px.v === ro.px.v && data.px.n === ro.px.n && data.px.t === ro.px.t;
+      if (!opts.noR3 && ro && ro.store === me(cur().email) && sk === 'log,pb') return ro.status === 'delivered' && ro.cod0 != null && !ro.pb && typeof data.pb === 'number';
       if (Object.keys(data).join() === 'ck') return !opts.noCust && !opts.noR2 && !!ro && ro.store === me(cur().email) && !ro.ck && /^[A-Za-z0-9]{20}$/.test(data.ck) && ['request', 'pending', 'out', 'failed', 'atoffice'].indexOf(ro.status) >= 0;
       return !opts.noCust && !!ro && ro.store === me(cur().email) && ['failed', 'atoffice'].indexOf(ro.status) >= 0 && Object.keys(data).every(function (k) { return ['rq', 'log'].indexOf(k) >= 0; }) && !!data.rq; }
     // the warehouse employee: mirror of staffStepOk / staffNewOk
@@ -70,9 +78,10 @@
       if (!so) return false;
       if (kind === 'set') return !od0 && data.id === so[1] && data.status === 'pending' && data.driver === '' && data.ar === '' && data.comm === null && data.drv === null
         && data.fee === DBS['meta/config'].fees[data.zone] && data.log[0].by === su && (DBS['users/' + data.store] || {}).role === 'store'
-        && Object.keys(data).every(function (k) { return ['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log','snm','sph'].indexOf(k) >= 0; });
+        && Object.keys(data).every(function (k) { return ['id','store','cust','phone','addr','map','note','zone','zname','cod','fee','comm','drv','status','driver','ar','ts','log','snm','sph'].concat(opts.noR3 ? [] : ['it','pc','ph2','fr','op']).indexOf(k) >= 0; });
       if (kind !== 'update' || !od0 || od0.ar !== '') return false;
-      if (!Object.keys(data).every(function (k) { return ['status','driver','reason','log','back','snm','sph','dnm','dph','tk'].indexOf(k) >= 0; })) return false;
+      if (!Object.keys(data).every(function (k) { return ['status','driver','reason','log','back','pb','snm','sph','dnm','dph','tk'].indexOf(k) >= 0; })) return false;
+      if ('pb' in data) return !opts.noR3 && od0.status === 'delivered' && od0.cod0 != null && !od0.pb && data.log[data.log.length - 1].by === su;
       var nx = Object.assign({}, od0, data), a = od0.status, b = nx.status, same = nx.driver === od0.driver && (nx.reason || '') === (od0.reason || '');
       if (nx.log[nx.log.length - 1].by !== su || (b !== 'cancelled' && 'back' in data)) return false;
       return (a === 'request' && b === 'pending' && !nx.driver) || (['pending','out','failed','atoffice'].indexOf(a) >= 0 && b === 'pending' && !nx.driver)

@@ -42,6 +42,8 @@ try {
   run('record-flow.js', [path.join(root, 'index.html')]);
   console.log('== parcel rescue: the store decides after a failed delivery ==');
   run('rescue-flow.js', [path.join(root, 'index.html')]);
+  console.log('== at the door: partial delivery, lower amount, parcel details ==');
+  run('door-flow.js', [path.join(root, 'index.html')]);
   console.log('== the customer confirms before the driver goes out ==');
   run('confirm-flow.js', [path.join(root, 'index.html')]);
   console.log('== search in the closed months ==');
