@@ -1,6 +1,6 @@
 /* Ain Al-Faras app shell cache: lets the installed app open with no connection.
    Data sync is handled by Firestore itself; this file never touches API calls. */
-const V = 'af-shell-8';
+const V = 'af-shell-9';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -57,6 +57,17 @@ self.addEventListener('fetch', e => {
     const net = fetch(r).then(resp => keep(r, resp));
     if (hit) { net.catch(() => {}); return hit; }
     return net;
+  }));
+});
+
+// A notice from push/worker.js, also when the app is closed. When the app is open on the screen it shows its own message instead
+// (not on iPhone, which stops a site that receives a notice and shows nothing). a = always show.
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data.json(); } catch (x) { return; }
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    if (!m.a && cs.some(c => c.visibilityState === 'visible') && !/iPhone|iPad|Macintosh/.test(self.navigator.userAgent)) return;
+    return self.registration.showNotification(String(m.t || 'عين الفرس'), { body: String(m.b || ''), icon: 'icon-192.png', badge: 'icon-192.png', tag: String(m.g || 'af'), renotify: true, vibrate: [120, 60, 120], lang: 'ar', dir: 'rtl' });
   }));
 });
 

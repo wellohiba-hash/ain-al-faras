@@ -686,6 +686,7 @@ function sum(a,k){return a.reduce(function(s,o){return s+(+o[k]||0)},0)}
 function dg(p){return String(p).replace(/[^\d+]/g,'')}
 function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:''}
 function mapUrl(o){return cfLoc(o)||safeUrl(o.map)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.addr+' '+znm(o))}
+function waTo(ph,x){return 'https://wa.me/218'+String(ph).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'')+'?text='+encodeURIComponent(x)}
 function wa(o){var n=String(o.phone).replace(/\D/g,'').replace(/^0+/,'').replace(/^218/,'');return 'https://wa.me/218'+n+'?text='+encodeURIComponent(msgFor(o))}
 /* telling the customer that the order is with a driver. A web page cannot send by itself: it opens WhatsApp or SMS with the text written.
    The admin's tap is kept in the order log; a driver's tap is kept on his phone (the rules let him change an order only by finishing it).
@@ -776,7 +777,7 @@ function login(){var u=document.getElementById('lu').value.trim(),p=document.get
   if(!x){le.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';return}
   U=x;autoClose();try{localStorage.setItem('af_u',x.u)}catch(e){}
   T=home(x.role);Q='';F='';ENTER=1;render();window.scrollTo(0,0)}
-function out(){closeSheet();if(CLOUD){try{localStorage.removeItem('af_t')}catch(e){}FA.signOut();return}U=null;try{localStorage.removeItem('af_u');localStorage.removeItem('af_t')}catch(e){}render()}
+function out(){closeSheet();if(CLOUD){try{localStorage.removeItem('af_t')}catch(e){}pushOff().then(function(){FA.signOut()});return}U=null;try{localStorage.removeItem('af_u');localStorage.removeItem('af_t')}catch(e){}render()}
 function tab(t){T=t;Q='';F='';DF='';PF='';AV='';SF='';LIM=100;ENTER=1;try{localStorage.setItem('af_t',t)}catch(e){}render();window.scrollTo(0,0)}
 function setF(k){F=k;render()}
 function addOrder(){var x=xRead('c_');if(!x)return;var f=function(i){return document.getElementById(i).value.trim()};
@@ -1325,7 +1326,7 @@ function delUser(u){if(doneWait(function(){delUser(u)}))return;var a=usr(u),l=op
   ask('حذف حساب '+a.name+'؟ لن يستطيع صاحبه الدخول بعدها. تبقى طلباته السابقة محفوظة باسمه.',function(){
     if(openOf(u).length){toast('وصلت طلبات جديدة لهذا الحساب، راجعها أولاً');return}
     S.orders.forEach(function(o){if(o.store==u||o.driver==u)stamp(o)});save();
-    if(CLOUD){DB.doc('users/'+u).delete().then(function(){render();toast('تم حذف الحساب')},function(e){toast('تعذّر الحذف: '+fbErr(e))});return}
+    if(CLOUD){DB.doc('users/'+u).delete().then(function(){if(PU)DB.doc('push/'+u).delete().catch(function(){});render();toast('تم حذف الحساب')},function(e){toast('تعذّر الحذف: '+fbErr(e))});return}
     S.users=S.users.filter(function(a){return a.u!=u});save();render()},'danger','حذف')}
 function showPw(u){var a=S.users.filter(function(x){return x.u==u})[0];if(!a)return;
   openSheet(shHead('كلمة مرور '+esc(a.name))+'<div class="f"><label for="np">كلمة المرور الجديدة</label><input id="np" dir="ltr" autocomplete="off" data-focus></div><button type="button" class="btn pri big block" data-u="'+esc(u)+'" onclick="setPw(this.dataset.u)">حفظ</button>')}
@@ -1336,7 +1337,7 @@ function showAccount(){
   openSheet(shHead('حسابي')+'<div class="urow"><span class="av2">'+esc(U.name.trim().charAt(0))+'</span><div class="ut"><b>'+esc(U.name)+'</b><span class="mu ltr">@'+esc(U.u)+'</span></div><span class="chip">'+RL[U.role]+'</span></div>'+
   (!ofc()?'<div class="f"><label for="myph">رقم هاتفي (يظهر للزبون)</label><div class="zc-f"><input id="myph" type="tel" dir="ltr" inputmode="tel" value="'+esc(uph(U.u))+'" placeholder="09xxxxxxxx"><button type="button" class="btn sm pri" onclick="saveMyPh(\'myph\')">حفظ</button></div></div>':'')+
   '<details class="acc"><summary>تغيير كلمة المرور</summary><div class="accb"><div class="f"><label for="pw0">كلمة المرور الحالية</label><input id="pw0" type="password" dir="ltr" autocomplete="current-password"></div><div class="f"><label for="pw1">كلمة المرور الجديدة</label><input id="pw1" type="password" dir="ltr" autocomplete="new-password"></div><button type="button" class="btn pri block" onclick="chgPw()">حفظ كلمة المرور</button></div></details>'+
-  (!ofc()?'<div class="urow"><span class="am-i">'+ic('bell',18)+'</span><div class="ut"><b>الإشعارات</b><span class="mu">'+(nState()=='granted'?'مفعّلة':nState()=='denied'?'مغلقة من إعدادات الهاتف':nState()=='na'?'غير مدعومة على هذا الجهاز':'غير مفعّلة')+'</span></div>'+(nState()=='default'?'<button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button>':'')+'</div>':'')+
+  (!ofc()||(PU&&CLOUD)?'<div class="urow"><span class="am-i">'+ic('bell',18)+'</span><div class="ut"><b>الإشعارات</b><span class="mu">'+(nState()=='granted'?'مفعّلة':nState()=='denied'?'مغلقة من إعدادات الهاتف':nState()=='na'?(iosTab()?'أضف التطبيق إلى الشاشة الرئيسية أولاً':'غير مدعومة على هذا الجهاز'):'غير مفعّلة')+'</span></div>'+(pushCan()?'<button type="button" class="btn sm" onclick="pushTest()">تجربة</button>':'')+(nState()=='default'?'<button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button>':'')+'</div>':'')+
   '<button type="button" class="btn bad big block" onclick="out()">'+ic('logout',20)+'تسجيل الخروج</button>')}
 function chgPw(){var a=document.getElementById('pw0').value,b=document.getElementById('pw1').value;
   if(CLOUD){if(b.length<6){toast('كلمة المرور الجديدة 6 أحرف على الأقل');return}var fu=FA.currentUser;
@@ -1650,11 +1651,43 @@ function notify(t,b,id){NLOG.push(t);try{if(navigator.vibrate)navigator.vibrate(
   if(nState()!='granted'||!navigator.serviceWorker)return;
   navigator.serviceWorker.ready.then(function(r){return r.showNotification(t,{body:b,icon:'icon-192.png',badge:'icon-192.png',tag:id||'af',lang:'ar',dir:'rtl'})}).catch(function(){})}
 var NLOG=[];
-function askNoti(){if(nState()=='na'){toast('هذا الجهاز لا يدعم الإشعارات');return}
-  Notification.requestPermission().then(function(p){toast(p=='granted'?'تم تفعيل الإشعارات':'الإشعارات مغلقة. فعّلها من إعدادات التطبيق في الهاتف');if(SH)showAccount();else render()})}
+function askNoti(){if(nState()=='na'){toast(iosTab()?'على الآيفون: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها، ثم فعّل الإشعارات':'هذا الجهاز لا يدعم الإشعارات');return}
+  Notification.requestPermission().then(function(p){if(p=='granted')pushOn();toast(p=='granted'?'تم تفعيل الإشعارات':'الإشعارات مغلقة. فعّلها من إعدادات التطبيق في الهاتف');if(SH)showAccount();else render()})}
+/* ---- notifications while the app is closed (push/worker.js). PU = the worker's address; empty = off.
+   Each phone keeps its own subscription in push/<user>. After a save reaches the server, the worker is told only «this happened on this order». ---- */
+var PU='';
+function pushCan(){return !!PU&&CLOUD&&!!U&&nState()=='granted'&&'serviceWorker' in navigator&&'PushManager' in window}
+function devId(){var d='';try{d=localStorage.getItem('af_dev')||'';if(!d){d='d'+newTk().slice(0,12);localStorage.setItem('af_dev',d)}}catch(e){}return d}
+function pushOn(){if(!pushCan())return Promise.resolve(0);var me=U.u,role=ofc()?'office':'user',dev=devId(),old='';if(!dev)return Promise.resolve(0);try{old=localStorage.getItem('af_pu')||''}catch(e){}
+  return Promise.all([navigator.serviceWorker.ready,fetch(PU+'/key').then(function(x){return x.json()})]).then(function(a){var pm=a[0].pushManager,k=a[1].k;if(!k)throw 0;
+    var kb=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),function(c){return c.charCodeAt(0)});
+    return pm.getSubscription().then(function(s){
+      /* another account used this phone, or the key changed: the old subscription must stop, so nobody gets another person's notices */
+      if(s&&(old.split('|')[0]!=me||old.split('|')[1]!=k))return s.unsubscribe().then(function(){return null});return s})
+    .then(function(s){return s||pm.subscribe({userVisibleOnly:true,applicationServerKey:kb})})
+    .then(function(s){if(!U||U.u!=me)return s.unsubscribe();var j=s.toJSON(),mk=[me,k,role,j.endpoint].join('|');if(old==mk)return 1;
+      var rf=DB.doc('push/'+me);return rf.get().then(function(d){return d.exists?d.data().d||{}:{}},function(){return {}}).then(function(m){m[dev]={e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,t:Date.now()};
+        Object.keys(m).sort(function(x,y){return m[y].t-m[x].t}).slice(5).forEach(function(x){delete m[x]});
+        return rf.set({r:role,d:m})}).then(function(){try{localStorage.setItem('af_pu',mk)}catch(e){}return 1})})}).catch(function(){return 0})}
+/* signing out: this phone stops at once, even with no connection */
+function pushOff(){try{localStorage.removeItem('af_pu')}catch(e){}if(!PU||!('serviceWorker' in navigator)||!('PushManager' in window))return Promise.resolve();
+  var w=navigator.serviceWorker.getRegistration().then(function(r){return r&&r.pushManager.getSubscription()}).then(function(s){return s&&s.unsubscribe()}).catch(function(){});
+  return Promise.race([w,new Promise(function(f){setTimeout(f,1500)})])}
+function pushTell(l){if(!PU||!l.length||!FA||!FA.currentUser)return;var g={};l.forEach(function(x){var k=x.k+'|'+x.w;if(g[k])g[k].n++;else g[k]={k:x.k,id:x.id,n:1}});
+  FA.currentUser.getIdToken().then(function(tk){Object.keys(g).slice(0,20).forEach(function(k){fetch(PU+'/send',{method:'POST',keepalive:true,headers:{authorization:'Bearer '+tk,'content-type':'application/json'},body:JSON.stringify(g[k])}).catch(function(){})})}).catch(function(){})}
+/* what happened to an order between two saves */
+function pushKinds(a,b){var l=[],ad=function(k,w){l.push({k:k,id:b.id,w:w})},ml=function(o){return Array.isArray(o.ms)?o.ms.length:0};
+  if(ml(b)>ml(a))ad('ms',b.id);
+  if(b.px&&b.status=='out'){if(!b.px.a&&(a.px||{}).t!==b.px.t)ad('px',b.id);else if(b.px.a&&(a.px||{}).a!==b.px.a)ad('pxa',b.id)}
+  if(b.pp&&b.status=='out'&&(a.pp||{}).t!==b.pp.t)ad('pp',b.id);
+  if(b.rq&&JSON.stringify(a.rq)!==JSON.stringify(b.rq)&&U.role=='store')ad('rq',b.id);
+  if(b.status=='delivered'&&a.status!='delivered')ad('done',b.store);if(b.status=='failed'&&a.status!='failed')ad('fail',b.id);
+  if(b.status=='out'&&b.driver&&(a.status!='out'||a.driver!=b.driver))ad('assign',b.driver);return l}
+function pushTest(){if(!pushCan())return;toast('أغلق التطبيق الآن. يصلك التنبيه خلال 10 ثوانٍ');pushOn().then(function(k){if(!k)throw 0;return FA.currentUser.getIdToken()}).then(function(tk){return fetch(PU+'/send',{method:'POST',keepalive:true,headers:{authorization:'Bearer '+tk,'content-type':'application/json'},body:'{"k":"test"}'})}).then(function(x){if(!x.ok)throw 0}).catch(function(){toast('تعذّر تشغيل التنبيهات على هذا الجهاز. تأكد من الإنترنت وحاول مجدداً')})}
+function iosTab(){return /iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone}
 function hideNb(){try{localStorage.setItem('af_nb_'+U.u,'1')}catch(e){}render()}
-function notiBanner(){if(!U||ofc()||nState()!='default')return '';try{if(localStorage.getItem('af_nb_'+U.u))return ''}catch(e){}
-  return '<div class="card nban"><span class="am-i">'+ic('bell',20)+'</span><p>'+(U.role=='driver'?'فعّل الإشعارات ليصلك تنبيه عند تعيين طلب جديد لك.':'فعّل الإشعارات ليصلك تنبيه عند تسليم طلبك للزبون أو فشل التسليم.')+'</p><button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button><button type="button" class="btn icon sm ghost" aria-label="إخفاء" onclick="hideNb()">'+ic('x',16)+'</button></div>'}
+function notiBanner(){if(!U||(ofc()&&!(PU&&CLOUD))||!(nState()=='default'||(PU&&CLOUD&&nState()=='na'&&iosTab())))return '';try{if(localStorage.getItem('af_nb_'+U.u))return ''}catch(e){}
+  return '<div class="card nban"><span class="am-i">'+ic('bell',20)+'</span><p>'+(ofc()?'فعّل الإشعارات ليصلك تنبيه عند وصول طلب شحن أو رسالة جديدة.':U.role=='driver'?'فعّل الإشعارات ليصلك تنبيه عند تعيين طلب جديد لك.':'فعّل الإشعارات ليصلك تنبيه عند تسليم طلبك للزبون أو فشل التسليم.')+'</p><button type="button" class="btn sm pri" onclick="askNoti()">تفعيل</button><button type="button" class="btn icon sm ghost" aria-label="إخفاء" onclick="hideNb()">'+ic('x',16)+'</button></div>'}
 
 /* ---- saving a parcel before it comes back: delivery failed, so the store says what to do (o.rq) and the office does it in one tap.
    A decision belongs to one failure (rq.f = the time of that failure), so an old one never counts for a new failure. The store changes no order field itself. ---- */
@@ -1724,7 +1757,7 @@ function pxBtn(o){return RN&&!pxOf(o)?'<button type="button" class="btn block px
 /* what the driver sees on the open task */
 function pxTask(o){var x=pxOf(o);if(!x)return '';var ph=uph(o.store),id=' data-id="'+esc(o.id)+'"';
   return '<div class="pxl"><div class="note '+(x.a=='ok'?'cfy':x.a=='no'?'cfn':'rqn')+'"><b>'+(x.a=='ok'?'تمت الموافقة':x.a=='no'?'لم تتم الموافقة':'بانتظار موافقة المتجر')+':</b> '+esc(pxWhat(x))+'، '+(x.a=='no'?'المبلغ كامل '+fm(+o.cod||0):fm(x.v)+' بدل '+fm(+o.cod||0))+'</div>'+
-    (x.a=='ok'?'':'<div class="two">'+(ph&&!x.a?'<a class="btn sm" href="tel:'+esc(dg(ph))+'">'+ic('phone',16)+'اتصل بالمتجر</a>':'<button type="button" class="btn sm"'+id+' onclick="pxSheet(this.dataset.id)">طلب جديد</button>')+'<button type="button" class="btn sm"'+id+' onclick="pxDrop(this.dataset.id)">إلغاء التعديل</button></div>')+'</div>'}
+    (x.a=='ok'?'':'<div class="two">'+(ph&&!x.a?'<a class="btn sm" href="tel:'+esc(dg(ph))+'">'+ic('phone',16)+'اتصل بالمتجر</a>':'<button type="button" class="btn sm"'+id+' onclick="pxSheet(this.dataset.id)">طلب جديد</button>')+'<button type="button" class="btn sm"'+id+' onclick="pxDrop(this.dataset.id)">إلغاء التعديل</button></div>'+(ph&&!x.a?'<a class="btn sm block pxw" target="_blank" rel="noopener" href="'+esc(waTo(ph,'السلام عليكم، معك مندوب شركة عين الفرس. أنا عند الزبون '+o.cust+' (الطلب '+o.id+'). '+pxWhat(x)+'. المبلغ '+num(x.v)+' د.ل بدل '+num(+o.cod||0)+' د.ل. افتح التطبيق واضغط موافق أو رفض من فضلك.'))+'">'+ic('chat',16)+'تنبيه المتجر عبر واتساب</a>':''))+'</div>'}
 function pxSheet(id){var o=findO(id);if(!o||!RN||U.role!='driver'||o.status!='out')return;PXK='part';
   openSheet(shHead('تعديل عند الزبون')+'<p class="mu" style="margin:0 0 10px">يصل الطلب إلى المتجر ليوافق عليه. لا يتغيّر المبلغ قبل الموافقة.</p>'+
     '<div class="seg2">'+[['part','يأخذ جزءاً']].concat(+o.cod>0?[['less','سعر أقل']]:[]).map(function(k){return '<button type="button" class="chp'+(k[0]=='part'?' on':'')+'" data-k="'+k[0]+'" aria-pressed="'+(k[0]=='part')+'" onclick="pxPick(this)">'+k[1]+'</button>'}).join('')+'</div>'+
@@ -2318,7 +2351,7 @@ function enter(fu){RESTORED=TRY?0:1;TRY=0;BOOT='load';render();var name=String(f
     try{var st=localStorage.getItem('af_t');if(TABS[U.role].some(function(q){return q[0]==st}))T=st}catch(e){}
     Q='';F='';attach()})
   .catch(function(e){var c=e&&e.code;dbg(e);if(c=='af/heal'){LERR=HEAL_MSG;RESTORED=0;if(FA)FA.signOut();return}if(c=='af/off'||c=='permission-denied')kick();else{BOOT='err';render()}})}
-function attach(){detach();trkProbe();rqProbe();pxProbe();rcProbe();var r=U.role,me=U.u,C=function(n){return DB.collection(n)},q=C('orders').where('ar','==','');
+function attach(){detach();trkProbe();rqProbe();pxProbe();rcProbe();pushOn();var r=U.role,me=U.u,C=function(n){return DB.collection(n)},q=C('orders').where('ar','==','');
   if(r=='store')q=C('orders').where('store','==',me).where('ar','==','');
   if(r=='driver')q=C('orders').where('driver','==',me).where('ar','==','');
   /* stores and drivers also see their finished orders of the month */
@@ -2352,7 +2385,7 @@ function calm(){var ae=document.activeElement;if(SH||(ae&&/^(INPUT|TEXTAREA|SELE
   var f=document.querySelectorAll('main input,main textarea');for(var i=0;i<f.length;i++)if(f[i].type!='file'&&f[i].value!==f[i].defaultValue)return false;return true}
 function sync(){if(!U||BOOT)return;if(CHO)chLive();if(!calm()){STALE=1;return}STALE=0;render()}
 function kick(){var fu=FA.currentUser;LERR=RESTORED?'انتهت جلستك السابقة على هذا الجهاز. سجّل الدخول من جديد.':'هذا الحساب موقوف، راجع الإدارة';
-  if(fu)DERR=(DERR?DERR+'  ·  ':'')+String(fu.email||'').split('@')[0]+'  ·  '+fu.uid+(RESTORED?'  ·  restored':'  ·  login');RESTORED=0;FA.signOut()}
+  if(fu)DERR=(DERR?DERR+'  ·  ':'')+String(fu.email||'').split('@')[0]+'  ·  '+fu.uid+(RESTORED?'  ·  restored':'  ·  login');RESTORED=0;pushOff();FA.signOut()}
 function verify(){if(!U||VF)return;VF=1;var fu=FA.currentUser;
   DB.doc('users/'+U.u).get().then(function(d){VF=0;if(!d.exists||!fu||d.data().uid!=fu.uid)kick();else toast('تعذّر تحميل بعض البيانات، لا تملك صلاحيتها')},function(e){VF=0;if(e&&e.code=='permission-denied')kick();else toast(fbErr(e))})}
 /* new steps are added to the end of the order's log on the server, so a phone that was offline never writes over steps it has not seen
@@ -2362,12 +2395,12 @@ function logAdd(a,b,FV){if(!Array.isArray(b))return b;if(!a)a=[];if(b.length<=a.
 function msOnly(old,o){if(!old)return false;var a=JSON.parse(old),b=JSON.parse(JSON.stringify(o));if(JSON.stringify(a.ms)===JSON.stringify(b.ms))return false;delete a.ms;delete b.ms;return Object.keys(b).length==Object.keys(a).length&&Object.keys(b).every(function(k){return JSON.stringify(a[k])===JSON.stringify(b[k])})}
 function cloudSave(){if(!U||!DB)return;stampAll();if(TRK&&U.role=='admin')S.orders.forEach(function(o){if(o.status=='out'&&!o.tk)o.tk=newTk()});var w=PEND,FV=firebase.firestore.FieldValue;PEND=[];
   S.orders.forEach(function(o){var js=JSON.stringify(o),old=SHD.o[o.id];if(old===js)return;if(U.role=='staff'&&!msOnly(old,o)){stamp(o);if(TRK&&o.status=='out'&&!o.tk)o.tk=newTk();js=JSON.stringify(o)}
-    if(old===undefined)w.push({t:'set',p:'orders/'+o.id,d:wire(o)});
+    if(old===undefined)w.push({t:'set',p:'orders/'+o.id,d:wire(o),n:PU&&U.role=='store'&&o.status=='request'?[{k:'new',id:o.id,w:''}]:[]});
     else{var a=JSON.parse(old),b=JSON.parse(js),pt={},n=0;
       Object.keys(b).forEach(function(k){if(JSON.stringify(a[k])!==JSON.stringify(b[k])){pt[k]=k=='log'||k=='ms'?logAdd(a[k],b[k],FV):b[k];n++}});
       Object.keys(a).forEach(function(k){if(!(k in b)){pt[k]=FV.delete();n++}});
       if(FK.k&&U.role=='admin'&&('comm' in pt||'drv' in pt||'zone' in pt||'fee' in pt)){if(hasC(b)){pt.x=seal(b);pt.comm='';pt.drv=null}else if('comm' in pt||'drv' in pt){pt.x=FV.delete();pt.comm=null;pt.drv=null}}
-      if(n)w.push({t:'upd',p:'orders/'+o.id,d:pt,k:TRK&&o.tk&&['status','driver','dnm','dph','tk'].some(function(f){return a[f]!==b[f]})?o.tk:'',v:trkOf(o)})}
+      if(n)w.push({t:'upd',p:'orders/'+o.id,d:pt,k:TRK&&o.tk&&['status','driver','dnm','dph','tk'].some(function(f){return a[f]!==b[f]})?o.tk:'',v:trkOf(o),n:PU?pushKinds(a,b):[]})}
     SHD.o[o.id]=js});
   if(U.role=='admin'){
     if(SHD.ok&&S.zones.length){var c=JSON.stringify(cfgData());if(c!==SHD.cfg){SHD.cfg=c;w.push({t:'set',p:'meta/config',d:JSON.parse(c)})}
@@ -2376,10 +2409,10 @@ function cloudSave(){if(!U||!DB)return;stampAll();if(TRK&&U.role=='admin')S.orde
     (S.setl||[]).forEach(function(x){if(x.k&&!SHD.st[x.k]){SHD.st[x.k]=1;w.push({t:'set',p:'setl/'+x.k,d:JSON.parse(JSON.stringify(x))})}})}
   /* the rules may look up at most 20 documents per save, so anyone but the admin saves in small groups */
   var sz=U.role=='admin'?200:8;for(var i=0;i<w.length;i+=sz)(function(part){var bt=DB.batch();part.forEach(function(x){var rf=DB.doc(x.p);if(x.t=='set')bt.set(rf,x.d);else if(x.t=='upd')bt.update(rf,x.d);else bt.delete(rf);if(x.k)bt.set(DB.doc('track/'+x.k),x.v)});
-    bt.commit().catch(function(e){if(e&&e.code=='permission-denied'&&TRK){TRK=0;try{localStorage.removeItem('af_tk')}catch(x){}}toast('تعذّر الحفظ: '+fbErr(e))})})(w.slice(i,i+sz))}
+    bt.commit().then(function(){pushTell([].concat.apply([],part.map(function(x){return x.n||[]})))}).catch(function(e){if(e&&e.code=='permission-denied'&&TRK){TRK=0;try{localStorage.removeItem('af_tk')}catch(x){}}toast('تعذّر الحفظ: '+fbErr(e))})})(w.slice(i,i+sz))}
 function addCloud(o){if(BUSY)return;BUSY=1;var cr=DB.doc('meta/counter');
   DB.runTransaction(function(tx){return tx.get(cr).then(function(d){if(!d.exists)throw{code:'af/setup'};var n=d.data().next;o.id='AF-'+n;tx.update(cr,{next:n+1});tx.set(DB.doc('orders/'+o.id),wire(o));return o.id})})
-  .then(function(id){BUSY=0;placed(id)},
+  .then(function(id){BUSY=0;if(U.role=='store')pushTell([{k:'new',id:id,w:''}]);placed(id)},
         function(e){BUSY=0;toast('تعذّر إنشاء الطلب: '+fbErr(e))})}
 /* a password reset creates a fresh sign-in (username.N) and points the profile at it; old sign-ins stop matching the profile uid */
 function mkAuth(u,v,pw,tries){var app=firebase.initializeApp(CFG,'aux'+(++AUX)),au=app.auth(),fin=function(){var d=function(){try{app.delete()}catch(e){}};try{au.signOut().then(d,d)}catch(e){d()}};

@@ -46,6 +46,9 @@ try {
   run('door-flow.js', [path.join(root, 'index.html')]);
   console.log('== appointments, calls and messages ==');
   run('chat-flow.js', [path.join(root, 'index.html')]);
+  console.log('== notifications while the app is closed ==');
+  run('push-worker.js', []);
+  run('push-flow.js', [path.join(root, 'index.html')]);
   console.log('== the customer confirms before the driver goes out ==');
   run('confirm-flow.js', [path.join(root, 'index.html')]);
   console.log('== search in the closed months ==');

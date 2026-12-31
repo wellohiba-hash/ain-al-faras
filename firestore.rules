@@ -194,6 +194,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // the phones of a user that get notifications while the app is closed (push/worker.js). The address in it is useless without the worker's secret key.
+    match /push/{u} {
+      allow get: if ok();
+      allow list: if ok() && resource.data.r == 'office';
+      allow create, update: if ok() && u == me() && d().keys().hasOnly(['r','d']) && d().d is map && d().d.size() <= 5
+        && d().r == (prof().role in ['admin','staff'] ? 'office' : 'user');
+      allow delete: if isAdmin() || (ok() && u == me());
+    }
+
     match /meta/config {
       allow read: if ok();
       allow write: if isAdmin();

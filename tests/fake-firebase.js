@@ -53,6 +53,7 @@
       return /^[A-Za-z0-9]{20}$/.test(mt[1]) && Object.keys(data).every(function (k) { return ['id','st','dn','dp','c','t'].indexOf(k) >= 0; }) && after.tk === mt[1] && data.st === after.status && ['', after.dnm || ''].indexOf(data.dn) >= 0 && ['', after.dph || ''].indexOf(data.dp) >= 0
         && (tr.role === 'staff' || (tr.role === 'store' && after.store === tu) || (tr.role === 'driver' && after.driver === tu)); }
     if (opts.oldRules) return isAdmin();
+    if (path.indexOf('push/') === 0) return ok() && ((kind === 'delete' && isAdmin()) || (path === 'push/' + me(cur().email) && (kind === 'delete' || (Object.keys(data.d).length <= 5 && data.r === (/^(admin|staff)$/.test(profile(cur()).role) ? 'office' : 'user')))));
     if (opts.noBackups && String(path).indexOf('backups/') === 0) return false;
     // a store or driver may change only its own phone number
     if (kind === 'update' && ok() && path === 'users/' + me(cur().email) && data && Object.keys(data).join() === 'ph' && typeof data.ph === 'string' && data.ph.length >= 9 && data.ph.length <= 20) return true;
@@ -116,7 +117,7 @@
   AuthInst.prototype.signOut = function () { this._set(null); return Promise.resolve(); };
   function userObj(email, uid) {
     return {
-      uid: uid, email: email,
+      uid: uid, email: email, getIdToken: function () { return Promise.resolve('tok-' + email.split('.')[0]); },
       reauthenticateWithCredential: function (c) { var a = ACC[email]; if (!a || a.pw !== c.password) return Promise.reject({ code: 'auth/wrong-password' }); return Promise.resolve(); },
       updatePassword: function (pw) { ACC[email].pw = pw; return Promise.resolve(); }
     };
