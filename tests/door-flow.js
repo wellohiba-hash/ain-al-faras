@@ -31,7 +31,7 @@ async function open(b, s, u) {
 const raw = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__fake.DBS)));
 const carry = d => { const s = seed([]); s.docs = d; return s; };
 const yes = async p => { await p.waitForSelector('#ay'); await p.click('#ay'); await p.waitForTimeout(200); };
-const AT = now - 60000, G = (i, x) => O(i, Object.assign({}, OUT, { comm: 4, drv: 11, ts: AT, log: [{ s: 'created', t: AT }, { s: 'assigned', d: 'driver1', t: AT }] }, x));
+const AT = now - 60000, G = (i, x) => O(i, Object.assign({}, OUT, { comm: 4, drv: 11, dnm: 'أحمد', dph: '0911000003', ts: AT, log: [{ s: 'created', t: AT }, { s: 'assigned', d: 'driver1', t: AT }] }, x));
 const PX = (x) => Object.assign({ k: 'part', v: 60, n: 'القميص الأزرق', t: AT + 9, f: AT, a: '' }, x);
 (async () => {
   const b = await chromium.launch(), jobs = [];
@@ -48,7 +48,7 @@ const PX = (x) => Object.assign({ k: 'part', v: 60, n: 'القميص الأزر�
     let r = await raw(d); check('D5 asking changes no amount', ['AF-1', 'AF-2', 'AF-3'].every(i => r['orders/' + i].cod === 100 && r['orders/' + i].status === 'out' && r['orders/' + i].px.a === ''), r['orders/AF-1']);
     check('D6 the driver sees that it waits', (await d.locator('main').innerText()).includes('بانتظار موافقة المتجر') && !d.errs.length, d.errs);
     const s = await open(b, carry(r), 'store1'), tx = await s.locator('.pxs').innerText();
-    check('D7 the store sees all three first, with its net', tx.includes('(3)') && tx.includes('يدفع 60 د.ل بدل 100 د.ل') && tx.includes('45 د.ل') && tx.includes('<b>'), tx);
+    check('D7 the store sees all three first, with its net', tx.includes('(3)') && tx.includes('يدفع 60 د.ل بدل 100 د.ل') && tx.includes('45 د.ل') && tx.includes('المندوب أحمد') && await s.locator('.pxs a[href="tel:0911000003"]').count() === 3 && tx.includes('<b>'), tx);
     check('D8 it sits above everything on the page', await s.evaluate(() => document.querySelector('.pxs').getBoundingClientRect().top < document.querySelector('.shs').getBoundingClientRect().top));
     const ans = async (id, y) => { await s.click('.pxs .btn.' + (y ? 'ok' : 'bad') + '[data-id="' + id + '"]'); await yes(s); };
     await ans('AF-1', 1); await ans('AF-2', 1); await ans('AF-3', 0); r = await raw(s);
