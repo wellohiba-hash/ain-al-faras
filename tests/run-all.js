@@ -46,6 +46,8 @@ try {
   run('door-flow.js', [path.join(root, 'index.html')]);
   console.log('== appointments, calls and messages ==');
   run('chat-flow.js', [path.join(root, 'index.html')]);
+  console.log('== exchange ==');
+  run('exchange-flow.js', [path.join(root, 'index.html')]);
   console.log('== notifications while the app is closed ==');
   run('push-worker.js', []);
   run('push-flow.js', [path.join(root, 'index.html')]);

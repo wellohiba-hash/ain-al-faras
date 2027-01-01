@@ -46,14 +46,14 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function show(h){$('v').innerHTML=h}
 function msg(h,p,k,x){show('<section class="c '+(k||'')+'" role="status"><h1>'+h+'</h1><p>'+p+'</p></section>'+(x||''))}
 function parse(){var m=/^#(\d{1,9})\.([A-Za-z0-9]{20})\.([\w-]+)$/.exec(location.hash);if(!m)return null;
-  try{var a=JSON.parse(decodeURIComponent(escape(atob(m[3].replace(/-/g,'+').replace(/_/g,'/')))));return {id:'AF-'+m[1],k:m[2],s:String(a[0]).slice(0,60),v:+a[1]||0,n:String(a[2]||'').slice(0,40)}}catch(e){return null}}
+  try{var a=JSON.parse(decodeURIComponent(escape(atob(m[3].replace(/-/g,'+').replace(/_/g,'/')))));return {id:'AF-'+m[1],k:m[2],s:String(a[0]).slice(0,60),v:+a[1]||0,n:String(a[2]||'').slice(0,40),x:String(a[3]||'').slice(0,120)}}catch(e){return null}}
 function mem(v){var k='af_c_'+L.id;try{if(v)localStorage.setItem(k,JSON.stringify(v));return JSON.parse(localStorage.getItem(k)||'null')||{c:0}}catch(e){return v||{c:0}}}
 /* [what the customer taps, what is saved]: the saved text has the date, because «غداً» means another day when it is read later */
 function times(){var M=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],D=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],o=[],
   add=function(n,p){var d=new Date();d.setDate(d.getDate()+n);var w=D[d.getDay()],v=w+' '+d.getDate()+' '+M[d.getMonth()];o.push([(n==0?'اليوم':n==1?'غداً':v)+(p?' '+p:''),v+(p?' '+p:'')])};
   if(new Date().getHours()<15)add(0,'مساءً');add(1,'صباحاً');add(1,'مساءً');add(2,'');o.push(['أي وقت','أي وقت']);return o}
 function form(){W='';G=null;
-  show('<section class="c"><div class="id">'+esc(L.id)+'</div><h1>'+(L.n?'مرحباً '+esc(L.n)+'، ':'')+'هل تؤكد طلبك؟</h1><p>من '+esc(L.s)+'، ونوصّله إليك بعد تأكيدك.</p><div class="pay"><span>المبلغ عند الاستلام</span><b>'+(L.v>0?L.v.toLocaleString('en-US')+' <small>د.ل</small>':'<small>لا شيء</small>')+'</b></div></section>'+
+  show('<section class="c"><div class="id">'+esc(L.id)+'</div><h1>'+(L.n?'مرحباً '+esc(L.n)+'، ':'')+'هل تؤكد طلبك؟</h1><p>من '+esc(L.s)+'، ونوصّله إليك بعد تأكيدك.</p><div class="pay"><span>المبلغ عند الاستلام</span><b>'+(L.v>0?L.v.toLocaleString('en-US')+' <small>د.ل</small>':'<small>لا شيء</small>')+'</b></div>'+(L.x?'<p class="gap"><b>هذا طلب استبدال.</b> جهّز القطعة القديمة ليأخذها المندوب: '+esc(L.x)+'</p>':'')+'</section>'+
   '<section class="c"><h2 id="wl">متى يناسبك الاستلام؟</h2><div class="ch" role="group" aria-labelledby="wl">'+times().map(function(x){return '<button type="button" class="w" data-v="'+x[1]+'" aria-pressed="false">'+x[0]+'</button>'}).join('')+'</div><p class="gap">الوقت تقريبي، حسب مسار المندوب.</p></section>'+
   '<section class="c"><h2>موقعك (اختياري)</h2><p style="margin-bottom:10px">اضغط وأنت في مكان الاستلام، ليصل إليك المندوب مباشرة.</p><button type="button" id="loc">إرسال موقعي الحالي</button><p id="lm" class="gap" role="status" hidden></p><div class="gap"><label for="nt">ملاحظة للمندوب (اختياري)</label><input id="nt" maxlength="200" placeholder="مثال: البيت بجانب الصيدلية"></div></section>'+
   '<p class="er" id="er" role="alert" hidden></p><button type="button" class="go" id="ok">أؤكد الطلب</button><button type="button" class="no" id="no">لا أريد الطلب</button>');

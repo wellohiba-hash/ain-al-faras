@@ -48,6 +48,8 @@ async function newPage(browser, seed) {
   page.on('console', m => { if (m.type() === 'error' && !/ERR_|gstatic|fonts/.test(m.text())) page.errs.push('CONSOLE ' + m.text()); });
   await page.route(/gstatic\.com\/firebasejs/, r => r.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  // the real notification service is never called from a test
+  await page.route(/workers\.dev/, r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '{}' }));
   await page.goto('file://' + APP);
   return { ctx, page };
 }
