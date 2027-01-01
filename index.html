@@ -1655,7 +1655,7 @@ function askNoti(){if(nState()=='na'){toast(iosTab()?'على الآيفون: أ�
   Notification.requestPermission().then(function(p){if(p=='granted')pushOn();toast(p=='granted'?'تم تفعيل الإشعارات':'الإشعارات مغلقة. فعّلها من إعدادات التطبيق في الهاتف');if(SH)showAccount();else render()})}
 /* ---- notifications while the app is closed (push/worker.js). PU = the worker's address; empty = off.
    Each phone keeps its own subscription in push/<user>. After a save reaches the server, the worker is told only «this happened on this order». ---- */
-var PU='';
+var PU='https://ain-al-faras-alerts.wellohiba.workers.dev';
 function pushCan(){return !!PU&&CLOUD&&!!U&&nState()=='granted'&&'serviceWorker' in navigator&&'PushManager' in window}
 function devId(){var d='';try{d=localStorage.getItem('af_dev')||'';if(!d){d='d'+newTk().slice(0,12);localStorage.setItem('af_dev',d)}}catch(e){}return d}
 function pushOn(){if(!pushCan())return Promise.resolve(0);var me=U.u,role=ofc()?'office':'user',dev=devId(),old='';if(!dev)return Promise.resolve(0);try{old=localStorage.getItem('af_pu')||''}catch(e){}
